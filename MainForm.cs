@@ -16,7 +16,6 @@ namespace ImasKoreanPatcher
         private Label dropTitleLabel;
         private Label dropHintLabel;
         private Label isoStatusLabel;
-        private Label xexToolStatusLabel;
         private Label titleUpdateStatusLabel;
         private CheckBox applyTitleUpdateCheckBox;
         private CheckBox doubleAuditionFansCheckBox;
@@ -25,14 +24,22 @@ namespace ImasKoreanPatcher
         private CheckBox specialAudition3AlwaysOpenCheckBox;
         private CheckBox activityStopMenuCheckBox;
         private CheckBox communicationPerfectCheckBox;
+        private RadioButton outputIsoRadioButton;
+        private RadioButton outputGodRadioButton;
         private Button patchButton;
         private ProgressBar progressBar;
         private TextBox statusTextBox;
 
         private string selectedIsoPath;
-        private string selectedXexToolPath;
+        // xextool.exe 6.3은 Assets\Tools에 함께 들어 있다.
+        private readonly string bundledXexToolPath = Path.Combine(
+            FindAssetsRoot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets")),
+            Path.Combine("Tools", "xextool.exe"));
         private string selectedTitleUpdatePath;
         private BackgroundWorker patchWorker;
+
+        // TU 파일을 새로 넣으면, 체크박스를 쓸 수 있게 되는 순간 한 번 자동으로 체크한다.
+        private bool autoCheckTitleUpdatePending;
 
         private sealed class PatchProgressUpdate
         {
@@ -52,7 +59,7 @@ namespace ImasKoreanPatcher
             Font = new Font("Malgun Gothic", 9F, FontStyle.Regular, GraphicsUnit.Point);
             BackColor = Color.FromArgb(246, 247, 250);
             MinimumSize = new Size(980, 620);
-            Size = new Size(1080, 680);
+            Size = new Size(1080, 740);
             StartPosition = FormStartPosition.CenterScreen;
             AllowDrop = true;
 
@@ -126,14 +133,13 @@ namespace ImasKoreanPatcher
 
             TableLayoutPanel inner = new TableLayoutPanel();
             inner.ColumnCount = 1;
-            inner.RowCount = 7;
+            inner.RowCount = 6;
             inner.Dock = DockStyle.Fill;
             inner.Padding = new Padding(22);
             inner.BackColor = Color.White;
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
             inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
@@ -161,11 +167,8 @@ namespace ImasKoreanPatcher
             isoStatusLabel = CreateFileStatusLabel();
             inner.Controls.Add(isoStatusLabel, 0, 3);
 
-            xexToolStatusLabel = CreateFileStatusLabel();
-            inner.Controls.Add(xexToolStatusLabel, 0, 4);
-
             titleUpdateStatusLabel = CreateFileStatusLabel();
-            inner.Controls.Add(titleUpdateStatusLabel, 0, 5);
+            inner.Controls.Add(titleUpdateStatusLabel, 0, 4);
 
             AttachDropPanelHandlers(panel);
 
@@ -214,7 +217,7 @@ namespace ImasKoreanPatcher
 
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.ColumnCount = 1;
-            layout.RowCount = 13;
+            layout.RowCount = 16;
             layout.Dock = DockStyle.Fill;
             layout.BackColor = BackColor;
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 8F));
@@ -229,6 +232,9 @@ namespace ImasKoreanPatcher
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, ShowCommunicationPerfectCheat ? 34F : 0F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 16F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             panel.Controls.Add(layout);
 
@@ -315,6 +321,39 @@ namespace ImasKoreanPatcher
             communicationPerfectCheckBox.TabStop = ShowCommunicationPerfectCheat;
             layout.Controls.Add(communicationPerfectCheckBox, 0, 11);
 
+            Label outputFormatLabel = new Label();
+            outputFormatLabel.Dock = DockStyle.Fill;
+            outputFormatLabel.Text = "출력 형식";
+            outputFormatLabel.TextAlign = ContentAlignment.MiddleLeft;
+            outputFormatLabel.Font = new Font(Font.FontFamily, 9F, FontStyle.Bold, GraphicsUnit.Point);
+            outputFormatLabel.ForeColor = Color.FromArgb(34, 42, 54);
+            outputFormatLabel.Margin = new Padding(0);
+            layout.Controls.Add(outputFormatLabel, 0, 13);
+
+            FlowLayoutPanel outputFormatPanel = new FlowLayoutPanel();
+            outputFormatPanel.Dock = DockStyle.Fill;
+            outputFormatPanel.FlowDirection = FlowDirection.LeftToRight;
+            outputFormatPanel.WrapContents = false;
+            outputFormatPanel.Margin = new Padding(0);
+            outputFormatPanel.Padding = new Padding(0);
+            outputFormatPanel.BackColor = BackColor;
+            layout.Controls.Add(outputFormatPanel, 0, 14);
+
+            outputIsoRadioButton = new RadioButton();
+            outputIsoRadioButton.AutoSize = true;
+            outputIsoRadioButton.Text = "ISO";
+            outputIsoRadioButton.ForeColor = Color.FromArgb(65, 72, 86);
+            outputIsoRadioButton.Margin = new Padding(0, 4, 24, 0);
+            outputIsoRadioButton.Checked = true;
+            outputFormatPanel.Controls.Add(outputIsoRadioButton);
+
+            outputGodRadioButton = new RadioButton();
+            outputGodRadioButton.AutoSize = true;
+            outputGodRadioButton.Text = "GOD (Games on Demand)";
+            outputGodRadioButton.ForeColor = Color.FromArgb(65, 72, 86);
+            outputGodRadioButton.Margin = new Padding(0, 4, 0, 0);
+            outputFormatPanel.Controls.Add(outputGodRadioButton);
+
             return panel;
         }
 
@@ -372,7 +411,7 @@ namespace ImasKoreanPatcher
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
                 dialog.Title = "ISO 및 관련 파일 선택";
-                dialog.Filter = "지원 파일 (*.iso; xextool.exe; TU*)|*.iso;xextool.exe;TU*;*.xexp;*.tu|ISO files (*.iso)|*.iso|xextool.exe|xextool.exe|Title Update files (TU*;*.xexp;*.tu)|TU*;*.xexp;*.tu|All files (*.*)|*.*";
+                dialog.Filter = "지원 파일 (*.iso; TU*)|*.iso;TU*;*.xexp;*.tu|ISO files (*.iso)|*.iso|Title Update files (TU*;*.xexp;*.tu)|TU*;*.xexp;*.tu|All files (*.*)|*.*";
                 dialog.Multiselect = true;
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                 {
@@ -392,7 +431,7 @@ namespace ImasKoreanPatcher
             string[] paths = TryGetDroppedFiles(e);
             if (!HasSupportedFile(paths))
             {
-                SetStatus("지원하는 ISO, xextool.exe 또는 TU 파일을 선택해 주세요.");
+                SetStatus("지원하는 ISO 또는 TU 파일을 선택해 주세요.");
                 return;
             }
 
@@ -418,7 +457,7 @@ namespace ImasKoreanPatcher
 
             for (int index = 0; index < paths.Length; index++)
             {
-                if (IsIsoPath(paths[index]) || IsXexToolPath(paths[index]) || IsTitleUpdatePath(paths[index]))
+                if (IsIsoPath(paths[index]) || IsTitleUpdatePath(paths[index]))
                 {
                     return true;
                 }
@@ -434,26 +473,19 @@ namespace ImasKoreanPatcher
                 && String.Equals(Path.GetExtension(path), ".iso", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool IsXexToolPath(string path)
-        {
-            return !String.IsNullOrEmpty(path)
-                && File.Exists(path)
-                && String.Equals(Path.GetFileName(path), "xextool.exe", StringComparison.OrdinalIgnoreCase);
-        }
-
         private static string FormatUnsupportedXexToolMessage(string detectedVersion)
         {
             if (String.IsNullOrEmpty(detectedVersion))
             {
-                return "xextool.exe 6.3을 확인할 수 없습니다.";
+                return "내장 xextool.exe 6.3을 확인할 수 없습니다. Assets\\Tools 폴더를 확인해 주세요.";
             }
 
-            return "xextool.exe 6.3만 지원합니다. 감지된 버전: " + detectedVersion;
+            return "내장 xextool.exe가 6.3 버전이 아닙니다. 감지된 버전: " + detectedVersion;
         }
 
         private static bool IsTitleUpdatePath(string path)
         {
-            if (String.IsNullOrEmpty(path) || !File.Exists(path) || IsIsoPath(path) || IsXexToolPath(path))
+            if (String.IsNullOrEmpty(path) || !File.Exists(path) || IsIsoPath(path))
             {
                 return false;
             }
@@ -490,7 +522,6 @@ namespace ImasKoreanPatcher
         private void SelectRelatedFiles(string[] paths)
         {
             int unsupportedCount = 0;
-            string xexToolValidationMessage = null;
             for (int index = 0; index < paths.Length; index++)
             {
                 string path = paths[index];
@@ -498,22 +529,10 @@ namespace ImasKoreanPatcher
                 {
                     selectedIsoPath = path;
                 }
-                else if (IsXexToolPath(path))
-                {
-                    string detectedVersion;
-                    if (XexToolValidator.IsSupported(path, out detectedVersion))
-                    {
-                        selectedXexToolPath = path;
-                    }
-                    else
-                    {
-                        selectedXexToolPath = null;
-                        xexToolValidationMessage = FormatUnsupportedXexToolMessage(detectedVersion);
-                    }
-                }
                 else if (IsTitleUpdatePath(path))
                 {
                     selectedTitleUpdatePath = path;
+                    autoCheckTitleUpdatePending = true;
                 }
                 else
                 {
@@ -524,13 +543,8 @@ namespace ImasKoreanPatcher
             progressBar.Value = 0;
             UpdateFileStatusDisplay();
             int readyCount = (IsIsoPath(selectedIsoPath) ? 1 : 0)
-                + (IsXexToolPath(selectedXexToolPath) ? 1 : 0)
                 + (IsTitleUpdatePath(selectedTitleUpdatePath) ? 1 : 0);
-            if (!String.IsNullOrEmpty(xexToolValidationMessage))
-            {
-                SetStatus(xexToolValidationMessage);
-            }
-            else if (unsupportedCount > 0)
+            if (unsupportedCount > 0)
             {
                 SetStatus(String.Format("파일 {0}개 준비됨, 지원하지 않는 파일 {1}개 제외", readyCount, unsupportedCount));
             }
@@ -543,11 +557,10 @@ namespace ImasKoreanPatcher
         private void UpdateFileStatusDisplay()
         {
             SetFileStatus(isoStatusLabel, "(필수) 원본 ISO", selectedIsoPath, true);
-            SetFileStatus(xexToolStatusLabel, "(필수) xextool.exe 6.3", selectedXexToolPath, true);
             SetFileStatus(titleUpdateStatusLabel, "(옵션) TU파일", selectedTitleUpdatePath, false);
 
             bool workerBusy = patchWorker != null && patchWorker.IsBusy;
-            bool hasXexTool = IsXexToolPath(selectedXexToolPath);
+            bool hasXexTool = File.Exists(bundledXexToolPath);
             bool hasTitleUpdate = IsTitleUpdatePath(selectedTitleUpdatePath);
             if (applyTitleUpdateCheckBox != null)
             {
@@ -555,6 +568,11 @@ namespace ImasKoreanPatcher
                 if (!hasXexTool || !hasTitleUpdate)
                 {
                     applyTitleUpdateCheckBox.Checked = false;
+                }
+                else if (autoCheckTitleUpdatePending && !workerBusy)
+                {
+                    applyTitleUpdateCheckBox.Checked = true;
+                    autoCheckTitleUpdatePending = false;
                 }
             }
 
@@ -625,7 +643,7 @@ namespace ImasKoreanPatcher
             }
 
             string isoPath = selectedIsoPath;
-            string xexToolPath = selectedXexToolPath;
+            string xexToolPath = bundledXexToolPath;
             string titleUpdatePath = selectedTitleUpdatePath;
             bool applyTitleUpdate = applyTitleUpdateCheckBox != null && applyTitleUpdateCheckBox.Checked;
             bool unlockSpecialAudition3 = specialAudition3AlwaysOpenCheckBox != null && specialAudition3AlwaysOpenCheckBox.Checked;
@@ -633,8 +651,6 @@ namespace ImasKoreanPatcher
             string detectedXexToolVersion;
             if (!XexToolValidator.IsSupported(xexToolPath, out detectedXexToolVersion))
             {
-                selectedXexToolPath = null;
-                UpdateFileStatusDisplay();
                 SetStatus(FormatUnsupportedXexToolMessage(detectedXexToolVersion));
                 return;
             }
@@ -649,6 +665,7 @@ namespace ImasKoreanPatcher
             bool ensureAuditionPassCount = ensureAuditionPassCountCheckBox != null && ensureAuditionPassCountCheckBox.Checked;
             bool doubleLessonGains = doubleLessonGainsCheckBox != null && doubleLessonGainsCheckBox.Checked;
             bool communicationPerfect = ShowCommunicationPerfectCheat && communicationPerfectCheckBox != null && communicationPerfectCheckBox.Checked;
+            bool outputGod = outputGodRadioButton != null && outputGodRadioButton.Checked;
             patchButton.Enabled = false;
             applyTitleUpdateCheckBox.Enabled = false;
             doubleAuditionFansCheckBox.Enabled = false;
@@ -657,6 +674,8 @@ namespace ImasKoreanPatcher
             specialAudition3AlwaysOpenCheckBox.Enabled = false;
             activityStopMenuCheckBox.Enabled = false;
             communicationPerfectCheckBox.Enabled = false;
+            outputIsoRadioButton.Enabled = false;
+            outputGodRadioButton.Enabled = false;
             dropPanel.Enabled = false;
             progressBar.Value = 0;
             SetStatus("패치 실행 중...");
@@ -676,7 +695,8 @@ namespace ImasKoreanPatcher
                     doubleLessonGains,
                     unlockSpecialAudition3,
                     addActivityStopMenu,
-                    communicationPerfect);
+                    communicationPerfect,
+                    outputGod);
             };
             patchWorker.ProgressChanged += delegate(object workerSender, ProgressChangedEventArgs progressArgs)
             {
@@ -693,6 +713,8 @@ namespace ImasKoreanPatcher
                 doubleAuditionFansCheckBox.Enabled = true;
                 ensureAuditionPassCountCheckBox.Enabled = true;
                 doubleLessonGainsCheckBox.Enabled = true;
+                outputIsoRadioButton.Enabled = true;
+                outputGodRadioButton.Enabled = true;
                 UpdateFileStatusDisplay();
                 if (completedArgs.Error != null)
                 {
@@ -714,7 +736,8 @@ namespace ImasKoreanPatcher
             bool doubleLessonGains,
             bool unlockSpecialAudition3,
             bool addActivityStopMenu,
-            bool communicationPerfect)
+            bool communicationPerfect,
+            bool outputGod)
         {
             ReportStage(worker, 8, "입력 ISO 확인 중...");
             if (!File.Exists(isoPath))
@@ -728,6 +751,12 @@ namespace ImasKoreanPatcher
             if (!File.Exists(exisoPath))
             {
                 throw new FileNotFoundException("exiso.exe를 찾을 수 없습니다.", exisoPath);
+            }
+
+            string iso2GodPath = Path.Combine(assetRoot, Path.Combine("Tools", "iso2god.exe"));
+            if (outputGod && !File.Exists(iso2GodPath))
+            {
+                throw new FileNotFoundException("iso2god.exe를 찾을 수 없습니다.", iso2GodPath);
             }
 
             string translationsPath = Path.Combine(assetRoot, "translations_text_id_ko.jsonl");
@@ -763,7 +792,19 @@ namespace ImasKoreanPatcher
             string baseName = Path.GetFileNameWithoutExtension(isoPath);
             string workRoot = GetAvailableDirectoryPath(Path.Combine(isoDirectory, baseName + "_patcher_work"));
             string extractRoot = Path.Combine(workRoot, "xiso_root");
-            string outputIso = GetAvailableFilePath(Path.Combine(isoDirectory, baseName + "_repacked.iso"));
+
+            // GOD 출력일 때는 재생성 ISO를 작업 폴더 안에 만들고, 변환 후 작업 폴더와 함께 지운다.
+            string outputIso;
+            string outputGodDirectory = null;
+            if (outputGod)
+            {
+                outputIso = Path.Combine(workRoot, baseName + "_repacked.iso");
+                outputGodDirectory = GetAvailableDirectoryPath(Path.Combine(isoDirectory, baseName + "_GOD"));
+            }
+            else
+            {
+                outputIso = GetAvailableFilePath(Path.Combine(isoDirectory, baseName + "_repacked.iso"));
+            }
 
             Directory.CreateDirectory(extractRoot);
 
@@ -1015,6 +1056,24 @@ namespace ImasKoreanPatcher
                 throw new InvalidOperationException("재생성된 ISO 파일 크기가 0입니다.");
             }
 
+            string outputPath = outputIso;
+            if (outputGod)
+            {
+                ReportStage(worker, 95, "ISO를 GOD 형식으로 변환 중...");
+                Directory.CreateDirectory(outputGodDirectory);
+                RunTool(
+                    iso2GodPath,
+                    QuoteArgument(outputIso) + " " + QuoteArgument(outputGodDirectory),
+                    Path.GetDirectoryName(iso2GodPath));
+
+                if (Directory.GetFiles(outputGodDirectory, "*", SearchOption.AllDirectories).Length == 0)
+                {
+                    throw new InvalidOperationException("GOD 변환 결과가 비어 있습니다.");
+                }
+
+                outputPath = outputGodDirectory;
+            }
+
             ReportStage(worker, 99, "임시 작업 폴더 정리 중...");
             DeleteTemporaryWorkDirectory(workRoot, isoDirectory, baseName + "_patcher_work");
 
@@ -1029,7 +1088,7 @@ namespace ImasKoreanPatcher
                     xexResult.StringsPatched,
                     FormatCreditLineSummary(creditLineResult),
                     FormatCommunicationPerfectSummary(xexResult.CommunicationPerfect) + FormatAuditionFanSummary(auditionFanResult) + FormatLessonGainSummary(lessonGainResult) + FormatSpecialAudition3Summary(xexResult) + FormatActivityStopMenuSummary(xexResult) + FormatTitleUpdateSummary(titleUpdateApplied),
-                    outputIso));
+                    outputPath));
         }
 
         internal static void DeleteTemporaryWorkDirectory(string workRoot, string isoDirectory, string expectedName)
@@ -1372,7 +1431,7 @@ namespace ImasKoreanPatcher
                     {
                         message = "exit code " + process.ExitCode.ToString();
                     }
-                    throw new InvalidOperationException("exiso.exe 실행 실패: " + message);
+                    throw new InvalidOperationException(Path.GetFileName(fileName) + " 실행 실패: " + message);
                 }
             }
         }

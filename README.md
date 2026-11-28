@@ -25,14 +25,12 @@ XBOX 360으로 발매된 THE iDOLM@STER의 한글패치를 제공하는 프로�
 
 ## 패치 방법
 * 프로그램을 실행시킵니다.
-* 원본 ISO 및 xextool.exe를 각각 드래그 & 드롭 합니다.
 * [한글 패치] 버튼을 눌러 패치를 진행 합니다.
 * 패치된 iso 파일은 _repacked 이름이 추가되어 원본 iso와 같은 경로에 저장됩니다.
 
 ## 요구사항
 * Windows 10 이상
 * 아이마스 일반판 ISO or 플래티넘판 ISO
-* `xextool.exe` 6.3 버전 [다운로드](https://digiex.net/threads/xextool-6-3-download.9523/)
 
 ## 패치 계획
 * 커뮤니케이션 검수 / 메일 검수 / 아이도라 DLC 순으로 진행됩니다.
@@ -75,20 +73,21 @@ XBOX 360으로 발매된 THE iDOLM@STER의 한글패치를 제공하는 프로�
 
 ## 라이선스
 
-이 프로젝트는 MIT License를 따릅니다. 자세한 내용은 LICENSE 파일을 참고해 주세요.
+이 프로젝트는 MIT License를 따릅니다. 자세한 내용은 [LICENSE](LICENSE) 파일을 참고해 주세요.
 
 Copyright (c) 2026 Gideon
 
-재배포시에는 현재 페이지의 링크를 같이 포함해 주시면 감사하겠습니다.
+### 서드 파티 구성요소
 
-### Fonts
+이 프로그램은 아래 구성요소를 포함하고 있으며, 각 구성요소는 해당 저작권자의 라이선스를 따릅니다.
 
-이 프로젝트는 경기천년체 폰트를 사용하고 있습니다.
-
-© GYEONGGI PROVINCE. All Rights Reserved.
-
-### Third-Party Software
+| 구성요소 | 용도 | 저작권 / 라이선스 |
+|---|---|---|
+| 경기천년체 | 한글 폰트 | © GYEONGGI PROVINCE. All Rights Reserved. |
+| extract-xiso | ISO 해제·재생성 | Copyright (c) 2003 in, BSD License |
+| iso2god-rs | GOD 변환 | Copyright (c) 2023 Ilia Pozdnyakov, MIT License |
+| XexTool v6.3 | XEX 처리 | xorloser |
 
 This product includes software developed by in <in@fishtank.com>.
 
-자세한 내용은 'docs/THIRD_PARTY_NOTICES' 디렉터리를 참고해 주세요.
+각 구성요소의 라이선스 전문은 [docs/THIRD_PARTY_NOTICES.txt](docs/THIRD_PARTY_NOTICES.txt) 파일을 참고해 주세요.
