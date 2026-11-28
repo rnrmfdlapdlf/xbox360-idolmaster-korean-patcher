@@ -11,13 +11,11 @@ namespace ImasKoreanPatcher
     public sealed class MainForm : Form
     {
         private static readonly bool ShowCommunicationPerfectCheat = true;
+        private const string HomePageUrl = "https://rnrmfdlapdlf.github.io/";
 
         private Panel dropPanel;
-        private Label dropTitleLabel;
-        private Label dropHintLabel;
         private Label isoStatusLabel;
         private Label titleUpdateStatusLabel;
-        private CheckBox applyTitleUpdateCheckBox;
         private CheckBox doubleAuditionFansCheckBox;
         private CheckBox ensureAuditionPassCountCheckBox;
         private CheckBox doubleLessonGainsCheckBox;
@@ -26,8 +24,8 @@ namespace ImasKoreanPatcher
         private CheckBox communicationPerfectCheckBox;
         private RadioButton outputIsoRadioButton;
         private RadioButton outputGodRadioButton;
-        private Button patchButton;
-        private ProgressBar progressBar;
+        private XboxButton patchButton;
+        private ThemedProgressBar progressBar;
         private TextBox statusTextBox;
 
         private string selectedIsoPath;
@@ -37,9 +35,6 @@ namespace ImasKoreanPatcher
             Path.Combine("Tools", "xextool.exe"));
         private string selectedTitleUpdatePath;
         private BackgroundWorker patchWorker;
-
-        // TU 파일을 새로 넣으면, 체크박스를 쓸 수 있게 되는 순간 한 번 자동으로 체크한다.
-        private bool autoCheckTitleUpdatePending;
 
         private sealed class PatchProgressUpdate
         {
@@ -55,78 +50,155 @@ namespace ImasKoreanPatcher
 
         public MainForm()
         {
+            UiTheme.LoadTitleFont(Path.Combine(
+                FindAssetsRoot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets")),
+                Path.Combine("Fonts", "title_Medium.ttf")));
+
             Text = "아이돌마스터 한글 패치";
             Font = new Font("Malgun Gothic", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            BackColor = Color.FromArgb(246, 247, 250);
-            MinimumSize = new Size(980, 620);
-            Size = new Size(1080, 740);
+            BackColor = UiTheme.PageBackground;
+            ForeColor = UiTheme.Text;
+            MinimumSize = new Size(1000, 620);
+            Size = new Size(1100, 640);
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
             AllowDrop = true;
 
             TableLayoutPanel root = new TableLayoutPanel();
-            root.ColumnCount = 5;
+            root.ColumnCount = 3;
             root.RowCount = 3;
             root.Dock = DockStyle.Fill;
-            root.Padding = new Padding(18);
+            root.Padding = new Padding(18, 16, 18, 14);
             root.BackColor = BackColor;
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 1F));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 39F));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 1F));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 19F));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40F));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40F));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 124F));
-            Controls.Add(root);
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 110F));
 
             dropPanel = BuildDropPanel();
             root.Controls.Add(dropPanel, 0, 0);
 
-            root.Controls.Add(BuildVerticalSeparator(), 1, 0);
-
             Panel optionsPanel = BuildOptionsPanel();
-            root.Controls.Add(optionsPanel, 2, 0);
-
-            root.Controls.Add(BuildVerticalSeparator(), 3, 0);
+            root.Controls.Add(optionsPanel, 1, 0);
 
             Panel buttonPanel = BuildPatchButtonPanel();
-            root.Controls.Add(buttonPanel, 4, 0);
+            root.Controls.Add(buttonPanel, 2, 0);
 
-            progressBar = new ProgressBar();
+            progressBar = new ThemedProgressBar();
             progressBar.Dock = DockStyle.Fill;
+            progressBar.Margin = new Padding(0, 0, 0, 4);
             progressBar.Minimum = 0;
             progressBar.Maximum = 100;
             progressBar.Value = 0;
-            progressBar.Style = ProgressBarStyle.Continuous;
             root.Controls.Add(progressBar, 0, 1);
-            root.SetColumnSpan(progressBar, 5);
+            root.SetColumnSpan(progressBar, 3);
+
+            CardPanel statusCard = new CardPanel();
+            statusCard.Dock = DockStyle.Fill;
+            statusCard.Margin = new Padding(0);
+            statusCard.Padding = new Padding(14, 10, 10, 16);
 
             statusTextBox = new TextBox();
             statusTextBox.Dock = DockStyle.Fill;
-            statusTextBox.BorderStyle = BorderStyle.FixedSingle;
-            statusTextBox.BackColor = Color.White;
-            statusTextBox.ForeColor = Color.FromArgb(65, 72, 86);
+            statusTextBox.BorderStyle = BorderStyle.None;
+            statusTextBox.BackColor = UiTheme.CardBackground;
+            statusTextBox.ForeColor = UiTheme.Text;
             statusTextBox.ReadOnly = true;
             statusTextBox.Multiline = true;
             statusTextBox.ScrollBars = ScrollBars.Vertical;
             statusTextBox.WordWrap = false;
             statusTextBox.ShortcutsEnabled = true;
             statusTextBox.TabStop = true;
-            statusTextBox.Text = "대기 중";
-            root.Controls.Add(statusTextBox, 0, 2);
-            root.SetColumnSpan(statusTextBox, 5);
+            statusTextBox.Text = String.Join(Environment.NewLine, new string[]
+            {
+                "원본 ISO를 넣고 [한글 패치] 버튼을 눌러 주세요.",
+                "TU 파일을 함께 넣으면 타이틀 업데이트가 자동으로 반영됩니다."
+            });
+            statusCard.Controls.Add(statusTextBox);
+            root.Controls.Add(statusCard, 0, 2);
+            root.SetColumnSpan(statusCard, 3);
+
+            // Dock 순서: 위쪽 막대를 먼저 붙이고, 본문(Fill)은 맨 앞으로 가져와 남은 공간을 채운다.
+            Controls.Add(BuildTopBar());
+            Controls.Add(root);
+            root.BringToFront();
 
             DragEnter += OnDragEnter;
             DragDrop += OnDragDrop;
             UpdateFileStatusDisplay();
         }
 
+        private Panel BuildTopBar()
+        {
+            Panel bar = new Panel();
+            bar.Dock = DockStyle.Top;
+            bar.Height = 60;
+            bar.BackColor = UiTheme.TopBarBackground;
+            bar.Padding = new Padding(22, 0, 18, 3);
+            bar.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                using (SolidBrush line = new SolidBrush(UiTheme.TopBarLine))
+                {
+                    e.Graphics.FillRectangle(line, 0, bar.Height - 3, bar.Width, 3);
+                }
+            };
+
+            BrandTitle brandTitle = new BrandTitle("아이돌마스터 한글패치", "v" + Application.ProductVersion, LoadBrandIcon());
+            brandTitle.Dock = DockStyle.Left;
+            brandTitle.Width = 520;
+            brandTitle.BackColor = bar.BackColor;
+            bar.Controls.Add(brandTitle);
+
+            XboxButton homePageButton = new XboxButton("배포 사이트", XboxButtonBadge.Y, 11.5F);
+            homePageButton.Size = new Size(160, 42);
+            homePageButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            homePageButton.Click += OnHomePageButtonClick;
+            bar.Controls.Add(homePageButton);
+            bar.Resize += delegate
+            {
+                homePageButton.Location = new Point(
+                    bar.ClientSize.Width - bar.Padding.Right - homePageButton.Width,
+                    (bar.ClientSize.Height - bar.Padding.Bottom - homePageButton.Height) / 2);
+            };
+
+            return bar;
+        }
+
+        // 배포 사이트와 같은 아이콘(Resources\brand-icon.png)을 실행 파일 안에서 읽는다.
+        private static Image LoadBrandIcon()
+        {
+            using (Stream stream = typeof(MainForm).Assembly.GetManifestResourceStream("ImasKoreanPatcher.BrandIcon.png"))
+            {
+                if (stream == null)
+                {
+                    return null;
+                }
+
+                using (Image image = Image.FromStream(stream))
+                {
+                    return new Bitmap(image);
+                }
+            }
+        }
+
+        private void OnHomePageButtonClick(object sender, EventArgs e)
+        {
+            try
+            {
+                Process.Start(HomePageUrl);
+            }
+            catch (Exception ex)
+            {
+                SetStatus("배포 사이트를 열 수 없습니다: " + HomePageUrl + Environment.NewLine + ex.Message);
+            }
+        }
+
         private Panel BuildDropPanel()
         {
-            Panel panel = new Panel();
+            CardPanel panel = new CardPanel();
             panel.AllowDrop = true;
-            panel.BackColor = Color.White;
-            panel.BorderStyle = BorderStyle.FixedSingle;
             panel.Dock = DockStyle.Fill;
             panel.Margin = new Padding(0, 0, 14, 14);
             panel.Cursor = Cursors.Hand;
@@ -135,34 +207,20 @@ namespace ImasKoreanPatcher
             inner.ColumnCount = 1;
             inner.RowCount = 6;
             inner.Dock = DockStyle.Fill;
-            inner.Padding = new Padding(22);
-            inner.BackColor = Color.White;
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
+            inner.BackColor = UiTheme.CardBackground;
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 12F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 130F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 18F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
             inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             panel.Controls.Add(inner);
+            panel.Controls.Add(new PillLabel("원본 파일"));
 
-            dropTitleLabel = new Label();
-            dropTitleLabel.Dock = DockStyle.Fill;
-            dropTitleLabel.TextAlign = ContentAlignment.MiddleLeft;
-            dropTitleLabel.Font = new Font(Font.FontFamily, 11F, FontStyle.Bold, GraphicsUnit.Point);
-            dropTitleLabel.ForeColor = Color.FromArgb(34, 42, 54);
-            dropTitleLabel.AutoSize = false;
-            dropTitleLabel.UseMnemonic = false;
-            dropTitleLabel.Text = "ISO 및 관련 파일을 여기에 드래그 & 드롭";
-            inner.Controls.Add(dropTitleLabel, 0, 0);
-
-            dropHintLabel = new Label();
-            dropHintLabel.Dock = DockStyle.Fill;
-            dropHintLabel.TextAlign = ContentAlignment.TopLeft;
-            dropHintLabel.AutoEllipsis = true;
-            dropHintLabel.UseMnemonic = false;
-            dropHintLabel.ForeColor = Color.FromArgb(92, 101, 116);
-            dropHintLabel.Text = "또는 클릭해서 파일 선택";
-            inner.Controls.Add(dropHintLabel, 0, 1);
+            DropZone dropZone = new DropZone("ISO 및 TU 파일을 여기에 드래그 & 드롭", "또는 클릭해서 파일 선택");
+            dropZone.Dock = DockStyle.Fill;
+            dropZone.Margin = new Padding(0);
+            inner.Controls.Add(dropZone, 0, 1);
 
             isoStatusLabel = CreateFileStatusLabel();
             inner.Controls.Add(isoStatusLabel, 0, 3);
@@ -182,7 +240,8 @@ namespace ImasKoreanPatcher
             label.TextAlign = ContentAlignment.MiddleLeft;
             label.AutoEllipsis = true;
             label.UseMnemonic = false;
-            label.Font = new Font(Font.FontFamily, 9F, FontStyle.Bold, GraphicsUnit.Point);
+            label.Font = new Font(Font.FontFamily, 9.5F, FontStyle.Bold, GraphicsUnit.Point);
+            label.BackColor = UiTheme.CardBackground;
             label.Margin = new Padding(0);
             return label;
         }
@@ -199,136 +258,59 @@ namespace ImasKoreanPatcher
             }
         }
 
-        private Panel BuildVerticalSeparator()
-        {
-            Panel separator = new Panel();
-            separator.BackColor = Color.FromArgb(205, 211, 222);
-            separator.Dock = DockStyle.Fill;
-            separator.Margin = new Padding(0, 8, 0, 22);
-            return separator;
-        }
-
         private Panel BuildOptionsPanel()
         {
-            Panel panel = new Panel();
-            panel.BackColor = BackColor;
+            CardPanel panel = new CardPanel();
             panel.Dock = DockStyle.Fill;
-            panel.Margin = new Padding(16, 0, 12, 14);
+            panel.Margin = new Padding(0, 0, 14, 14);
 
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.ColumnCount = 1;
-            layout.RowCount = 16;
+            layout.RowCount = 11;
             layout.Dock = DockStyle.Fill;
-            layout.BackColor = BackColor;
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 8F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 16F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, ShowCommunicationPerfectCheat ? 34F : 0F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 16F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            layout.BackColor = UiTheme.CardBackground;
+            float sectionHeight = 28F;
+            float sectionWithDividerHeight = sectionHeight + SectionLabel.DividerSpace;
+            float optionHeight = 26F;
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 4F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, sectionHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, ShowCommunicationPerfectCheat ? optionHeight : 0F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, sectionWithDividerHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             panel.Controls.Add(layout);
+            panel.Controls.Add(new PillLabel("패치 옵션"));
 
-            Label patchOptionsLabel = new Label();
-            patchOptionsLabel.Dock = DockStyle.Fill;
-            patchOptionsLabel.Text = "패치 옵션";
-            patchOptionsLabel.TextAlign = ContentAlignment.MiddleLeft;
-            patchOptionsLabel.Font = new Font(Font.FontFamily, 9F, FontStyle.Bold, GraphicsUnit.Point);
-            patchOptionsLabel.ForeColor = Color.FromArgb(34, 42, 54);
-            patchOptionsLabel.Margin = new Padding(0);
-            layout.Controls.Add(patchOptionsLabel, 0, 1);
+            layout.Controls.Add(CreateSectionLabel("치트", false), 0, 1);
 
-            applyTitleUpdateCheckBox = new CheckBox();
-            applyTitleUpdateCheckBox.Anchor = AnchorStyles.Left;
-            applyTitleUpdateCheckBox.AutoSize = true;
-            applyTitleUpdateCheckBox.Text = "타이틀 업데이트 반영";
-            applyTitleUpdateCheckBox.ForeColor = Color.FromArgb(65, 72, 86);
-            applyTitleUpdateCheckBox.Margin = new Padding(0);
-            applyTitleUpdateCheckBox.Enabled = false;
-            layout.Controls.Add(applyTitleUpdateCheckBox, 0, 2);
+            doubleAuditionFansCheckBox = CreateOptionCheckBox("오디션의 팬 증가량 2배");
+            layout.Controls.Add(doubleAuditionFansCheckBox, 0, 2);
 
-            Label titleUpdateDescription = CreateOptionDescription(
-                "- 타이틀 업데이트가 반영된 ISO를 생성합니다.");
-            layout.Controls.Add(titleUpdateDescription, 0, 3);
+            ensureAuditionPassCountCheckBox = CreateOptionCheckBox("오디션의 합격자수 2명이상으로 변경");
+            layout.Controls.Add(ensureAuditionPassCountCheckBox, 0, 3);
 
-            Label cheatLabel = new Label();
-            cheatLabel.Dock = DockStyle.Fill;
-            cheatLabel.Text = "치트";
-            cheatLabel.TextAlign = ContentAlignment.MiddleLeft;
-            cheatLabel.Font = new Font(Font.FontFamily, 9F, FontStyle.Bold, GraphicsUnit.Point);
-            cheatLabel.ForeColor = Color.FromArgb(34, 42, 54);
-            cheatLabel.Margin = new Padding(0);
-            layout.Controls.Add(cheatLabel, 0, 5);
+            doubleLessonGainsCheckBox = CreateOptionCheckBox("레슨의 능력치 상승 2배");
+            layout.Controls.Add(doubleLessonGainsCheckBox, 0, 4);
 
-            doubleAuditionFansCheckBox = new CheckBox();
-            doubleAuditionFansCheckBox.Anchor = AnchorStyles.Left;
-            doubleAuditionFansCheckBox.AutoSize = true;
-            doubleAuditionFansCheckBox.Text = "오디션의 팬 증가량 2배";
-            doubleAuditionFansCheckBox.ForeColor = Color.FromArgb(65, 72, 86);
-            doubleAuditionFansCheckBox.Margin = new Padding(0);
-            layout.Controls.Add(doubleAuditionFansCheckBox, 0, 6);
-
-            ensureAuditionPassCountCheckBox = new CheckBox();
-            ensureAuditionPassCountCheckBox.Anchor = AnchorStyles.Left;
-            ensureAuditionPassCountCheckBox.AutoSize = true;
-            ensureAuditionPassCountCheckBox.Text = "오디션의 합격자수 2명이상으로 변경";
-            ensureAuditionPassCountCheckBox.ForeColor = Color.FromArgb(65, 72, 86);
-            ensureAuditionPassCountCheckBox.Margin = new Padding(0);
-            layout.Controls.Add(ensureAuditionPassCountCheckBox, 0, 7);
-
-            doubleLessonGainsCheckBox = new CheckBox();
-            doubleLessonGainsCheckBox.Anchor = AnchorStyles.Left;
-            doubleLessonGainsCheckBox.AutoSize = true;
-            doubleLessonGainsCheckBox.Text = "레슨의 능력치 상승 2배";
-            doubleLessonGainsCheckBox.ForeColor = Color.FromArgb(65, 72, 86);
-            doubleLessonGainsCheckBox.Margin = new Padding(0);
-            layout.Controls.Add(doubleLessonGainsCheckBox, 0, 8);
-
-            specialAudition3AlwaysOpenCheckBox = new CheckBox();
-            specialAudition3AlwaysOpenCheckBox.Anchor = AnchorStyles.Left;
-            specialAudition3AlwaysOpenCheckBox.AutoSize = true;
-            specialAudition3AlwaysOpenCheckBox.Text = "특별 오디션 3 상시 개방";
-            specialAudition3AlwaysOpenCheckBox.ForeColor = Color.FromArgb(65, 72, 86);
-            specialAudition3AlwaysOpenCheckBox.Margin = new Padding(0);
+            specialAudition3AlwaysOpenCheckBox = CreateOptionCheckBox("특별 오디션 3 상시 개방");
             specialAudition3AlwaysOpenCheckBox.Enabled = false;
-            layout.Controls.Add(specialAudition3AlwaysOpenCheckBox, 0, 9);
+            layout.Controls.Add(specialAudition3AlwaysOpenCheckBox, 0, 5);
 
-            activityStopMenuCheckBox = new CheckBox();
-            activityStopMenuCheckBox.Anchor = AnchorStyles.Left;
-            activityStopMenuCheckBox.AutoSize = true;
-            activityStopMenuCheckBox.Text = "활동 중단 메뉴 추가";
-            activityStopMenuCheckBox.ForeColor = Color.FromArgb(65, 72, 86);
-            activityStopMenuCheckBox.Margin = new Padding(0);
+            activityStopMenuCheckBox = CreateOptionCheckBox("활동 중단 메뉴 추가");
             activityStopMenuCheckBox.Enabled = false;
-            layout.Controls.Add(activityStopMenuCheckBox, 0, 10);
+            layout.Controls.Add(activityStopMenuCheckBox, 0, 6);
 
-            communicationPerfectCheckBox = new CheckBox();
-            communicationPerfectCheckBox.Anchor = AnchorStyles.Left;
-            communicationPerfectCheckBox.AutoSize = true;
-            communicationPerfectCheckBox.Text = "영업 결과 항상 퍼펙트";
-            communicationPerfectCheckBox.ForeColor = Color.FromArgb(65, 72, 86);
-            communicationPerfectCheckBox.Margin = new Padding(0);
+            communicationPerfectCheckBox = CreateOptionCheckBox("영업 결과 항상 퍼펙트");
             communicationPerfectCheckBox.Visible = ShowCommunicationPerfectCheat;
             communicationPerfectCheckBox.TabStop = ShowCommunicationPerfectCheat;
-            layout.Controls.Add(communicationPerfectCheckBox, 0, 11);
+            layout.Controls.Add(communicationPerfectCheckBox, 0, 7);
 
-            Label outputFormatLabel = new Label();
-            outputFormatLabel.Dock = DockStyle.Fill;
-            outputFormatLabel.Text = "출력 형식";
-            outputFormatLabel.TextAlign = ContentAlignment.MiddleLeft;
-            outputFormatLabel.Font = new Font(Font.FontFamily, 9F, FontStyle.Bold, GraphicsUnit.Point);
-            outputFormatLabel.ForeColor = Color.FromArgb(34, 42, 54);
-            outputFormatLabel.Margin = new Padding(0);
-            layout.Controls.Add(outputFormatLabel, 0, 13);
+            layout.Controls.Add(CreateSectionLabel("출력 형식", true), 0, 8);
 
             FlowLayoutPanel outputFormatPanel = new FlowLayoutPanel();
             outputFormatPanel.Dock = DockStyle.Fill;
@@ -336,40 +318,45 @@ namespace ImasKoreanPatcher
             outputFormatPanel.WrapContents = false;
             outputFormatPanel.Margin = new Padding(0);
             outputFormatPanel.Padding = new Padding(0);
-            outputFormatPanel.BackColor = BackColor;
-            layout.Controls.Add(outputFormatPanel, 0, 14);
+            outputFormatPanel.BackColor = UiTheme.CardBackground;
+            layout.Controls.Add(outputFormatPanel, 0, 9);
 
             outputIsoRadioButton = new RadioButton();
             outputIsoRadioButton.AutoSize = true;
             outputIsoRadioButton.Text = "ISO";
-            outputIsoRadioButton.ForeColor = Color.FromArgb(65, 72, 86);
-            outputIsoRadioButton.Margin = new Padding(0, 4, 24, 0);
+            outputIsoRadioButton.ForeColor = UiTheme.Text;
+            outputIsoRadioButton.Margin = new Padding(4, 5, 24, 0);
             outputIsoRadioButton.Checked = true;
             outputFormatPanel.Controls.Add(outputIsoRadioButton);
 
             outputGodRadioButton = new RadioButton();
             outputGodRadioButton.AutoSize = true;
             outputGodRadioButton.Text = "GOD (Games on Demand)";
-            outputGodRadioButton.ForeColor = Color.FromArgb(65, 72, 86);
-            outputGodRadioButton.Margin = new Padding(0, 4, 0, 0);
+            outputGodRadioButton.ForeColor = UiTheme.Text;
+            outputGodRadioButton.Margin = new Padding(0, 5, 0, 0);
             outputFormatPanel.Controls.Add(outputGodRadioButton);
 
             return panel;
         }
 
-        private Label CreateOptionDescription(string text)
+        private SectionLabel CreateSectionLabel(string text, bool drawDivider)
         {
-            Label label = new Label();
+            SectionLabel label = new SectionLabel(text, drawDivider);
             label.Dock = DockStyle.Fill;
-            label.Text = text;
-            label.TextAlign = ContentAlignment.TopLeft;
-            label.Font = new Font(Font.FontFamily, 8F, FontStyle.Regular, GraphicsUnit.Point);
-            label.ForeColor = Color.FromArgb(104, 112, 126);
-            label.Padding = new Padding(22, 0, 0, 0);
             label.Margin = new Padding(0);
-            label.AutoEllipsis = true;
-            label.UseMnemonic = false;
             return label;
+        }
+
+        private CheckBox CreateOptionCheckBox(string text)
+        {
+            CheckBox checkBox = new CheckBox();
+            checkBox.Anchor = AnchorStyles.Left;
+            checkBox.AutoSize = true;
+            checkBox.Text = text;
+            checkBox.ForeColor = UiTheme.Text;
+            checkBox.BackColor = UiTheme.CardBackground;
+            checkBox.Margin = new Padding(4, 0, 0, 0);
+            return checkBox;
         }
 
         private Panel BuildPatchButtonPanel()
@@ -377,7 +364,7 @@ namespace ImasKoreanPatcher
             Panel panel = new Panel();
             panel.BackColor = BackColor;
             panel.Dock = DockStyle.Fill;
-            panel.Margin = new Padding(8, 0, 0, 14);
+            panel.Margin = new Padding(0, 0, 0, 14);
 
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.ColumnCount = 1;
@@ -385,15 +372,13 @@ namespace ImasKoreanPatcher
             layout.Dock = DockStyle.Fill;
             layout.BackColor = BackColor;
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
             panel.Controls.Add(layout);
 
-            patchButton = new Button();
+            patchButton = new XboxButton("한글 패치", XboxButtonBadge.A, 15F);
             patchButton.Anchor = AnchorStyles.None;
-            patchButton.Size = new Size(166, 58);
-            patchButton.Text = "한글 패치";
-            patchButton.Font = new Font(Font.FontFamily, 12F, FontStyle.Bold, GraphicsUnit.Point);
+            patchButton.Size = new Size(190, 64);
             patchButton.Enabled = false;
             patchButton.Click += OnPatchButtonClick;
             layout.Controls.Add(patchButton, 0, 1);
@@ -532,7 +517,6 @@ namespace ImasKoreanPatcher
                 else if (IsTitleUpdatePath(path))
                 {
                     selectedTitleUpdatePath = path;
-                    autoCheckTitleUpdatePending = true;
                 }
                 else
                 {
@@ -561,21 +545,6 @@ namespace ImasKoreanPatcher
 
             bool workerBusy = patchWorker != null && patchWorker.IsBusy;
             bool hasXexTool = File.Exists(bundledXexToolPath);
-            bool hasTitleUpdate = IsTitleUpdatePath(selectedTitleUpdatePath);
-            if (applyTitleUpdateCheckBox != null)
-            {
-                applyTitleUpdateCheckBox.Enabled = hasXexTool && hasTitleUpdate && !workerBusy;
-                if (!hasXexTool || !hasTitleUpdate)
-                {
-                    applyTitleUpdateCheckBox.Checked = false;
-                }
-                else if (autoCheckTitleUpdatePending && !workerBusy)
-                {
-                    applyTitleUpdateCheckBox.Checked = true;
-                    autoCheckTitleUpdatePending = false;
-                }
-            }
-
             if (specialAudition3AlwaysOpenCheckBox != null)
             {
                 specialAudition3AlwaysOpenCheckBox.Enabled = hasXexTool && !workerBusy;
@@ -620,17 +589,17 @@ namespace ImasKoreanPatcher
             if (ready)
             {
                 label.Text = "✅ " + caption + "  —  " + Path.GetFileName(path);
-                label.ForeColor = Color.FromArgb(28, 128, 74);
+                label.ForeColor = UiTheme.Ready;
             }
             else if (required)
             {
                 label.Text = "❌ " + caption;
-                label.ForeColor = Color.FromArgb(190, 55, 62);
+                label.ForeColor = UiTheme.Missing;
             }
             else
             {
                 label.Text = "○ " + caption;
-                label.ForeColor = Color.FromArgb(104, 112, 126);
+                label.ForeColor = UiTheme.SubText;
             }
         }
 
@@ -645,7 +614,8 @@ namespace ImasKoreanPatcher
             string isoPath = selectedIsoPath;
             string xexToolPath = bundledXexToolPath;
             string titleUpdatePath = selectedTitleUpdatePath;
-            bool applyTitleUpdate = applyTitleUpdateCheckBox != null && applyTitleUpdateCheckBox.Checked;
+            // TU 파일을 넣었으면 타이틀 업데이트를 항상 반영한다.
+            bool applyTitleUpdate = IsTitleUpdatePath(titleUpdatePath);
             bool unlockSpecialAudition3 = specialAudition3AlwaysOpenCheckBox != null && specialAudition3AlwaysOpenCheckBox.Checked;
             bool addActivityStopMenu = activityStopMenuCheckBox != null && activityStopMenuCheckBox.Checked;
             string detectedXexToolVersion;
@@ -655,19 +625,12 @@ namespace ImasKoreanPatcher
                 return;
             }
 
-            if (applyTitleUpdate && !IsTitleUpdatePath(titleUpdatePath))
-            {
-                SetStatus("타이틀 업데이트를 반영하려면 TU 파일을 먼저 선택해 주세요.");
-                return;
-            }
-
             bool doubleAuditionFans = doubleAuditionFansCheckBox != null && doubleAuditionFansCheckBox.Checked;
             bool ensureAuditionPassCount = ensureAuditionPassCountCheckBox != null && ensureAuditionPassCountCheckBox.Checked;
             bool doubleLessonGains = doubleLessonGainsCheckBox != null && doubleLessonGainsCheckBox.Checked;
             bool communicationPerfect = ShowCommunicationPerfectCheat && communicationPerfectCheckBox != null && communicationPerfectCheckBox.Checked;
             bool outputGod = outputGodRadioButton != null && outputGodRadioButton.Checked;
             patchButton.Enabled = false;
-            applyTitleUpdateCheckBox.Enabled = false;
             doubleAuditionFansCheckBox.Enabled = false;
             ensureAuditionPassCountCheckBox.Enabled = false;
             doubleLessonGainsCheckBox.Enabled = false;

@@ -43,6 +43,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="MainForm.cs" />
+    <Compile Include="UiTheme.cs" />
     <Compile Include="ActivityStopMenuPatchResult.cs" />
     <Compile Include="ActivityStopMenuPatcher.cs" />
     <Compile Include="AuditionFanPatchResult.cs" />
@@ -82,6 +83,13 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
+    <None Include="Resources\icon-idol-master.svg" />
+    <EmbeddedResource Include="Resources\brand-icon.png">
+      <LogicalName>ImasKoreanPatcher.BrandIcon.png</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
+  <PropertyGroup>
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
+  </PropertyGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

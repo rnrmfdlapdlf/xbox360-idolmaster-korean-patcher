@@ -15,3 +15,6 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyVersion("0.1.0.0")]
 [assembly: AssemblyFileVersion("0.1.0.0")]
+
+// 화면 상단 제목 옆에 "v" + 이 값으로 표시된다. 릴리즈할 때 날짜(YYMMDD)로 바꿔 주세요.
+[assembly: AssemblyInformationalVersion("261128")]
