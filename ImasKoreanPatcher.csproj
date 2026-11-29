@@ -95,4 +95,15 @@
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
   </PropertyGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- 빌드할 때마다 그날 날짜(YYMMDD)를 버전으로 넣는다. 화면 제목 옆에 "v" + 이 값으로 표시된다. -->
+  <Target Name="GenerateBuildVersion" BeforeTargets="BeforeBuild">
+    <PropertyGroup>
+      <BuildVersionDate>$([System.DateTime]::Now.ToString('yyMMdd'))</BuildVersionDate>
+      <BuildVersionFile>$(IntermediateOutputPath)BuildVersion.cs</BuildVersionFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(BuildVersionFile)" Lines="[assembly: System.Reflection.AssemblyInformationalVersion(&quot;$(BuildVersionDate)&quot;)]" Overwrite="true" />
+    <ItemGroup>
+      <Compile Include="$(BuildVersionFile)" />
+    </ItemGroup>
+  </Target>
 </Project>

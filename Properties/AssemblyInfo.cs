@@ -16,5 +16,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyVersion("0.1.0.0")]
 [assembly: AssemblyFileVersion("0.1.0.0")]
 
-// 화면 상단 제목 옆에 "v" + 이 값으로 표시된다. 릴리즈할 때 날짜(YYMMDD)로 바꿔 주세요.
-[assembly: AssemblyInformationalVersion("261128")]
+// 화면 상단 제목 옆의 버전(v + 빌드 날짜 YYMMDD)은 빌드할 때마다
+// ImasKoreanPatcher.csproj의 GenerateBuildVersion 단계에서 자동으로 만들어진다.
