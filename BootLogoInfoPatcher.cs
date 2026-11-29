@@ -60,7 +60,7 @@ namespace ImasKoreanPatcher
             string fontPath = Path.Combine(assetRoot, FontRelativePath.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(fontPath))
             {
-                throw new FileNotFoundException("Required font was not found.", fontPath);
+                throw new FileNotFoundException("필요한 글꼴을 찾을 수 없습니다.", fontPath);
             }
 
             bool changed = false;
@@ -182,14 +182,14 @@ namespace ImasKoreanPatcher
             int expectedPixelType = mode == BootLogoPatchMode.EndingProjectLogoCanvas ? 1 : 19;
             if (ReadU16(nutBytes, 0x22) != expectedPixelType)
             {
-                throw new InvalidDataException("Unsupported texture pixel type.");
+                throw new GameDataException("지원하지 않는 텍스처 픽셀 형식입니다.");
             }
 
             NutTexture texture = NutTexture.Parse(nutBytes);
             NutTexturePage page = texture.GetPage(0);
             if (page == null)
             {
-                throw new InvalidDataException("Required texture page was not found.");
+                throw new GameDataException("필요한 텍스처 페이지를 찾을 수 없습니다.");
             }
 
             if (mode == BootLogoPatchMode.EndingProjectLogoCanvas)
@@ -197,7 +197,7 @@ namespace ImasKoreanPatcher
                 if (page.Width != ProjectLogoCanvasWidth ||
                     (page.Height != ProjectLogoBaseHeight && page.Height != ProjectLogoCanvasHeight))
                 {
-                    throw new InvalidDataException("Unexpected ending project logo dimensions.");
+                    throw new GameDataException("엔딩 프로젝트 로고 크기가 예상과 다릅니다.");
                 }
 
                 if (page.Height == ProjectLogoCanvasHeight)
@@ -415,7 +415,7 @@ namespace ImasKoreanPatcher
         {
             if (bitmap.Width != page.Width || bitmap.Height != page.Height)
             {
-                throw new InvalidDataException("Texture dimensions changed unexpectedly.");
+                throw new GameDataException("텍스처 크기가 예상과 다르게 바뀌었습니다.");
             }
 
             int destination = page.DataOffset;
@@ -486,7 +486,7 @@ namespace ImasKoreanPatcher
             if (collection.Families.Length == 0)
             {
                 collection.Dispose();
-                throw new InvalidOperationException("Required font did not expose any font families.");
+                throw new InvalidOperationException("필요한 글꼴에서 글꼴 정보를 읽을 수 없습니다.");
             }
 
             return collection;

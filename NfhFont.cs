@@ -27,7 +27,7 @@ namespace ImasKoreanPatcher
         {
             if (recordIndex < 0 || recordIndex >= glyphs.Count)
             {
-                throw new IndexOutOfRangeException("NFH glyph record index is out of range.");
+                throw new IndexOutOfRangeException("NFH 글자 기록 번호가 범위를 벗어났습니다.");
             }
 
             return glyphs[recordIndex];
@@ -50,7 +50,7 @@ namespace ImasKoreanPatcher
         {
             if (data.Length < 16 || data[0] != (byte)'N' || data[1] != (byte)'F' || data[2] != (byte)'H' || data[3] != 0)
             {
-                throw new InvalidDataException("NFH magic missing.");
+                throw new GameDataException("NFH 글꼴 형식이 아닙니다(NFH 표시 없음).");
             }
 
             int fontSize = (int)ReadU32(data, 4);
@@ -58,7 +58,7 @@ namespace ImasKoreanPatcher
             int recordOffset = data.Length - glyphCount * RecordSize;
             if (recordOffset < 16 || recordOffset + glyphCount * RecordSize != data.Length)
             {
-                throw new InvalidDataException("NFH glyph record area does not match glyph count.");
+                throw new GameDataException("NFH 글자 기록 영역이 글자 수와 맞지 않습니다.");
             }
 
             List<NfhGlyph> parsed = new List<NfhGlyph>();

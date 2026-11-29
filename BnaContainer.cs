@@ -32,14 +32,14 @@ namespace ImasKoreanPatcher
         {
             if (!IsBna(data))
             {
-                throw new InvalidDataException("BNA0 magic missing.");
+                throw new GameDataException("BNA 파일 형식이 아닙니다(BNA0 표시 없음).");
             }
 
             int count = checked((int)ReadU32(data, 4));
             int tableEnd = checked(8 + count * 16);
             if (tableEnd > data.Length)
             {
-                throw new InvalidDataException("BNA table extends past file end.");
+                throw new GameDataException("BNA 목록이 파일 끝을 넘어갑니다.");
             }
 
             List<BnaContainerEntry> rows = new List<BnaContainerEntry>();
@@ -52,7 +52,7 @@ namespace ImasKoreanPatcher
                 int size = checked((int)ReadU32(data, rowOffset + 12));
                 if (dataOffset < 0 || size < 0 || dataOffset + size > data.Length)
                 {
-                    throw new InvalidDataException("BNA entry extends past file end.");
+                    throw new GameDataException("BNA 항목이 파일 끝을 넘어갑니다.");
                 }
 
                 byte[] entryData = new byte[size];

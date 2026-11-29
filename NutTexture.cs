@@ -34,14 +34,14 @@ namespace ImasKoreanPatcher
         {
             if (data.Length < 0x40 || data[0] != (byte)'N' || data[1] != (byte)'T' || data[2] != (byte)'X' || data[3] != (byte)'R')
             {
-                throw new InvalidDataException("NTXR magic missing.");
+                throw new GameDataException("NUT 텍스처 형식이 아닙니다(NTXR 표시 없음).");
             }
 
             int width = ReadU16(data, 0x24);
             int height = ReadU16(data, 0x26);
             if (width <= 0 || height <= 0 || (width % 4) != 0 || (height % 4) != 0)
             {
-                throw new InvalidDataException("Unsupported NTXR BC3 dimensions.");
+                throw new GameDataException("지원하지 않는 NTXR BC3 텍스처 크기입니다.");
             }
 
             int dataSize = width * height;
@@ -58,7 +58,7 @@ namespace ImasKoreanPatcher
                 int dataOffset = pageStart + 0x20;
                 if (dataOffset + dataSize > data.Length)
                 {
-                    throw new InvalidDataException("NTXR page data extends past file end.");
+                    throw new GameDataException("NTXR 페이지 데이터가 파일 끝을 넘어갑니다.");
                 }
 
                 parsed.Add(new NutTexturePage(parsed.Count, dataOffset, dataSize, width, height));
@@ -67,7 +67,7 @@ namespace ImasKoreanPatcher
 
             if (parsed.Count == 0)
             {
-                throw new InvalidDataException("NTXR eXt page headers were not found.");
+                throw new GameDataException("NTXR eXt 페이지 헤더를 찾을 수 없습니다.");
             }
 
             return new NutTexture(data, parsed);

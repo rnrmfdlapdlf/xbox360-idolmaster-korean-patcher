@@ -44,6 +44,9 @@
     <Compile Include="Program.cs" />
     <Compile Include="MainForm.cs" />
     <Compile Include="UiTheme.cs" />
+    <Compile Include="GameSource.cs" />
+    <Compile Include="GodImageReader.cs" />
+    <Compile Include="GameDataException.cs" />
     <Compile Include="ActivityStopMenuPatchResult.cs" />
     <Compile Include="ActivityStopMenuPatcher.cs" />
     <Compile Include="AuditionFanPatchResult.cs" />

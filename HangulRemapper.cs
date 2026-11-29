@@ -36,7 +36,7 @@ namespace ImasKoreanPatcher
                 string donorText = DecodeJsonString(match.Groups["donor"].Value);
                 if (sourceText.Length != 1 || donorText.Length != 1)
                 {
-                    throw new InvalidDataException("Remap entries must use single UTF-16 characters.");
+                    throw new InvalidDataException("remap 항목은 한 글자(UTF-16)여야 합니다.");
                 }
 
                 loaded[sourceText[0]] = donorText[0];
@@ -44,7 +44,7 @@ namespace ImasKoreanPatcher
 
             if (loaded.Count == 0)
             {
-                throw new InvalidDataException("No hangul_to_donor entries were found in the remap file.");
+                throw new InvalidDataException("remap 파일에 hangul_to_donor 항목이 없습니다.");
             }
 
             return new HangulRemapper(loaded);
@@ -72,7 +72,7 @@ namespace ImasKoreanPatcher
 
             if (missing.Count > 0)
             {
-                throw new InvalidOperationException("Remap data is missing Korean glyph(s): " + FormatMissing(missing));
+                throw new InvalidOperationException("remap 데이터에 없는 한글 글자가 있습니다: " + FormatMissing(missing));
             }
         }
 
@@ -126,7 +126,7 @@ namespace ImasKoreanPatcher
 
             if (missing != null && missing.Count > 0)
             {
-                throw new InvalidOperationException("Remap data is missing Korean glyph(s): " + FormatMissing(missing));
+                throw new InvalidOperationException("remap 데이터에 없는 한글 글자가 있습니다: " + FormatMissing(missing));
             }
 
             return output == null ? text : output.ToString();

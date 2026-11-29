@@ -200,7 +200,7 @@ namespace ImasKoreanPatcher
             int tableEnd = 8 + count * 16;
             if (tableEnd > data.Length)
             {
-                throw new InvalidDataException("BNA table extends past file end.");
+                throw new GameDataException("BNA 목록이 파일 끝을 넘어갑니다.");
             }
 
             List<BnaEntry> entries = new List<BnaEntry>();
@@ -213,7 +213,7 @@ namespace ImasKoreanPatcher
                 int size = (int)ReadU32(data, offset + 12);
                 if (dataOffset < 0 || dataOffset + size > data.Length)
                 {
-                    throw new InvalidDataException("BNA entry extends past file end.");
+                    throw new GameDataException("BNA 항목이 파일 끝을 넘어갑니다.");
                 }
 
                 string dirName = ReadCString(data, dirOffset);
@@ -296,7 +296,7 @@ namespace ImasKoreanPatcher
                 Buffer.BlockCopy(data, tableOffset + 12, pad, 0, 4);
                 if (offset + size > data.Length)
                 {
-                    throw new InvalidDataException("SCB section extends past file end.");
+                    throw new GameDataException("SCB 구역이 파일 끝을 넘어갑니다.");
                 }
 
                 byte[] sectionData = new byte[size];

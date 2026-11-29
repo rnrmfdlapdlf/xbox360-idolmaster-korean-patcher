@@ -129,35 +129,35 @@ namespace ImasKoreanPatcher
             originalMenuOffset = FindUniquePattern(
                 data,
                 layout.OriginalWeekMenuCode,
-                layout.Name + " week-start three-item menu code");
+                layout.Name + " 주 시작 메뉴(3항목) 코드");
             if (originalMenuOffset != layout.WeekMenuOffset)
             {
-                throw UnexpectedOffset("week-start menu", originalMenuOffset, layout.WeekMenuOffset);
+                throw UnexpectedOffset("주 시작 메뉴", originalMenuOffset, layout.WeekMenuOffset);
             }
 
             int resultTailOffset = FindUniquePattern(
                 data,
                 OriginalWeekMenuResultTail,
-                "week-start menu result tail");
+                "주 시작 메뉴 결과 처리 코드");
             if (resultTailOffset != layout.WeekMenuResultTailOffset)
             {
                 throw UnexpectedOffset(
-                    "week-start menu result tail",
+                    "주 시작 메뉴 결과 처리 코드",
                     resultTailOffset,
                     layout.WeekMenuResultTailOffset);
             }
 
-            int menuCloseOffset = FindUniquePattern(data, OriginalWeekMenuClose, "week-start menu close sequence");
+            int menuCloseOffset = FindUniquePattern(data, OriginalWeekMenuClose, "주 시작 메뉴 닫기 코드");
             if (menuCloseOffset != layout.WeekMenuCloseOffset)
             {
-                throw UnexpectedOffset("week-start menu close", menuCloseOffset, layout.WeekMenuCloseOffset);
+                throw UnexpectedOffset("주 시작 메뉴 닫기 코드", menuCloseOffset, layout.WeekMenuCloseOffset);
             }
 
             int menuCloseCompleteOffset = menuCloseOffset + OriginalWeekMenuClose.Length - 4;
             if (menuCloseCompleteOffset != layout.WeekMenuCloseCompleteOffset)
             {
                 throw UnexpectedOffset(
-                    "week-start menu close completion",
+                    "주 시작 메뉴 닫기 완료 코드",
                     menuCloseCompleteOffset,
                     layout.WeekMenuCloseCompleteOffset);
             }
@@ -170,12 +170,12 @@ namespace ImasKoreanPatcher
                 throw new InvalidDataException(layout.Name + " GetActiveProduceData 함수 배치가 예상과 다릅니다.");
             }
 
-            EnsureAllZero(data, stringOffset, stringPayload.Length, "activity-stop string cave");
+            EnsureAllZero(data, stringOffset, stringPayload.Length, "활동 중단 문자열 빈 공간");
             EnsureAllZero(
                 data,
                 layout.ResultTrampolineOffset,
                 ActivityStopCodeCaveGuardSize,
-                "activity-stop CODE cave");
+                "활동 중단 코드 빈 공간");
 
             WriteBytes(data, stringOffset, stringPayload);
             WriteBytes(data, layout.WeekMenuOffset, fourItemMenuCode);
@@ -209,25 +209,25 @@ namespace ImasKoreanPatcher
             byte[] resultTrampoline,
             byte[] closeTrampoline)
         {
-            int patchedMenuOffset = FindUniquePattern(data, fourItemMenuCode, "patched week-start four-item menu code");
+            int patchedMenuOffset = FindUniquePattern(data, fourItemMenuCode, "패치된 주 시작 메뉴(4항목) 코드");
             if (patchedMenuOffset != layout.WeekMenuOffset)
             {
-                throw UnexpectedOffset("patched week-start menu", patchedMenuOffset, layout.WeekMenuOffset);
+                throw UnexpectedOffset("패치된 주 시작 메뉴", patchedMenuOffset, layout.WeekMenuOffset);
             }
 
-            EnsureMatches(data, stringOffset, stringPayload, "activity-stop string");
-            EnsureMatches(data, layout.WeekMenuResultTailOffset, resultHook, "activity-stop result hook");
-            EnsureMatches(data, layout.WeekMenuCloseCompleteOffset, closeHook, "activity-stop close hook");
+            EnsureMatches(data, stringOffset, stringPayload, "활동 중단 문자열");
+            EnsureMatches(data, layout.WeekMenuResultTailOffset, resultHook, "활동 중단 결과 처리 연결 코드");
+            EnsureMatches(data, layout.WeekMenuCloseCompleteOffset, closeHook, "활동 중단 닫기 연결 코드");
             EnsureMatches(
                 data,
                 layout.ResultTrampolineOffset,
                 resultTrampoline,
-                "activity-stop result trampoline");
+                "활동 중단 결과 처리 코드");
             EnsureMatches(
                 data,
                 layout.CloseTrampolineOffset,
                 closeTrampoline,
-                "activity-stop close trampoline");
+                "활동 중단 닫기 코드");
         }
 
         private static byte[] BuildFourItemMenuCode(PatchLayout layout, int expectedSize)
@@ -245,7 +245,7 @@ namespace ImasKoreanPatcher
             Append(code, BuildDForm(32, 11, 11, 0x44));             // lwz r11, 0x44(r11)
             Append(code, ParseHex("7d6903a6"));                     // mtctr r11
             Append(code, ParseHex("4e800421"));                     // bctrl
-            return RequireSize(code.ToArray(), expectedSize, "four-item menu code");
+            return RequireSize(code.ToArray(), expectedSize, "4항목 메뉴 코드");
         }
 
         private static byte[] BuildLoadAddressHigh(int targetRegister, uint address)
@@ -279,7 +279,7 @@ namespace ImasKoreanPatcher
             Append(code, BuildDForm(36, 10, 30, 0x66C));                      // stw r10, 0x66c(r30)
             Append(code, BuildDForm(14, 11, 0, 9));                           // li r11, 9
             Append(code, BuildBranch(CurrentAddress(trampolineAddress, code), commonContinueAddress, false));
-            return RequireSize(code.ToArray(), 48, "activity-stop result trampoline");
+            return RequireSize(code.ToArray(), 48, "활동 중단 결과 처리 코드");
         }
 
         private static byte[] BuildCloseTrampoline(PatchLayout layout)
@@ -305,7 +305,7 @@ namespace ImasKoreanPatcher
             Append(code, ParseHex("4e800421"));                               // bctrl
             Append(code, BuildDForm(14, 11, 0, 1));                           // li r11, 1
             Append(code, BuildBranch(CurrentAddress(trampolineAddress, code), commonContinueAddress, false));
-            return RequireSize(code.ToArray(), 64, "activity-stop close trampoline");
+            return RequireSize(code.ToArray(), 64, "활동 중단 닫기 코드");
         }
 
         private static PatchLayout DetectLayout(byte[] data)
@@ -324,7 +324,7 @@ namespace ImasKoreanPatcher
                 return TitleUpdateLayout;
             }
 
-            throw new InvalidDataException(
+            throw new GameDataException(
                 String.Format(
                     "지원하지 않는 default.xex 배치입니다. Makoto/data cave anchor: 0x{0:X}",
                     caveAnchorOffset));
@@ -380,7 +380,7 @@ namespace ImasKoreanPatcher
         {
             if (value.Length != expectedSize)
             {
-                throw new InvalidDataException(
+                throw new GameDataException(
                     String.Format("{0} 크기가 예상과 다릅니다: {1} != {2}", label, value.Length, expectedSize));
             }
 
@@ -394,7 +394,7 @@ namespace ImasKoreanPatcher
             {
                 if (data[offset + index] != 0)
                 {
-                    throw new InvalidDataException(label + " is not empty in default.xex.");
+                    throw new GameDataException(label + "이(가) default.xex에서 비어 있지 않습니다.");
                 }
             }
         }
@@ -406,14 +406,14 @@ namespace ImasKoreanPatcher
             {
                 if (data[offset + index] != expected[index])
                 {
-                    throw new InvalidDataException(label + " bytes do not match default.xex.");
+                    throw new GameDataException(label + "의 바이트가 default.xex와 일치하지 않습니다.");
                 }
             }
         }
 
         private static void WriteBytes(byte[] data, int offset, byte[] value)
         {
-            EnsureRange(data, offset, value.Length, "activity-stop patch");
+            EnsureRange(data, offset, value.Length, "활동 중단 패치");
             Buffer.BlockCopy(value, 0, data, offset, value.Length);
         }
 
@@ -421,7 +421,7 @@ namespace ImasKoreanPatcher
         {
             if (offset < 0 || length < 0 || offset > data.Length - length)
             {
-                throw new InvalidDataException(label + " would be outside default.xex.");
+                throw new GameDataException(label + " 위치가 default.xex 범위를 벗어납니다.");
             }
         }
 
@@ -454,12 +454,12 @@ namespace ImasKoreanPatcher
             List<int> offsets = FindAllPatternOffsets(data, pattern);
             if (offsets.Count == 0)
             {
-                throw new InvalidDataException(label + " was not found in default.xex.");
+                throw new GameDataException("default.xex에서 " + label + "을(를) 찾을 수 없습니다.");
             }
 
             if (offsets.Count != 1)
             {
-                throw new InvalidDataException(label + " is not unique in default.xex.");
+                throw new GameDataException("default.xex에 " + label + "이(가) 여러 개 있습니다.");
             }
 
             return offsets[0];
@@ -517,7 +517,7 @@ namespace ImasKoreanPatcher
         {
             if ((value.Length & 1) != 0)
             {
-                throw new ArgumentException("Hex string length must be even.", "value");
+                throw new ArgumentException("16진수 문자열 길이는 짝수여야 합니다.", "value");
             }
 
             byte[] result = new byte[value.Length / 2];

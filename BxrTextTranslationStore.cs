@@ -37,7 +37,7 @@ namespace ImasKoreanPatcher
 
                     if (String.IsNullOrEmpty(textId) || !textId.StartsWith(IdPrefix, StringComparison.Ordinal))
                     {
-                        throw new InvalidDataException("Invalid BXR text_id at line " + lineNumber.ToString() + ".");
+                        throw new InvalidDataException("BXR 번역 데이터의 text_id가 잘못되었습니다. (" + lineNumber.ToString() + "번째 줄)");
                     }
 
                     string jpText = JsonTranslationStore.TryReadStringProperty(line, "jp_text");
@@ -48,7 +48,7 @@ namespace ImasKoreanPatcher
                         {
                             throw new InvalidDataException(
                                 String.Format(
-                                    "Invalid BXR text_id at line {0}: expected {1}.",
+                                    "BXR 번역 데이터의 text_id가 잘못되었습니다: {0}번째 줄, 예상 {1}",
                                     lineNumber,
                                     expectedId));
                         }
@@ -60,7 +60,7 @@ namespace ImasKoreanPatcher
                     {
                         if (!existing.HasSameText(row))
                         {
-                            throw new InvalidDataException("Conflicting BXR translation for text_id at line " + lineNumber.ToString() + ".");
+                            throw new InvalidDataException("BXR 번역 데이터에 서로 다른 번역이 겹칩니다. (" + lineNumber.ToString() + "번째 줄)");
                         }
 
                         continue;

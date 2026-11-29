@@ -66,7 +66,7 @@ namespace ImasKoreanPatcher
 
             if (parsed.Count == 0)
             {
-                throw new InvalidDataException("No font remap entries were found.");
+                throw new InvalidDataException("글꼴 remap 항목을 찾을 수 없습니다.");
             }
 
             return new HangulFontRemap(parsed);
@@ -78,13 +78,13 @@ namespace ImasKoreanPatcher
             int nameIndex = json.IndexOf(needle, StringComparison.Ordinal);
             if (nameIndex < 0)
             {
-                throw new InvalidDataException(propertyName + " object was not found.");
+                throw new InvalidDataException(propertyName + " 항목을 찾을 수 없습니다.");
             }
 
             int objectStart = json.IndexOf('{', nameIndex + needle.Length);
             if (objectStart < 0)
             {
-                throw new InvalidDataException(propertyName + " object was not found.");
+                throw new InvalidDataException(propertyName + " 항목을 찾을 수 없습니다.");
             }
 
             bool inString = false;
@@ -128,7 +128,7 @@ namespace ImasKoreanPatcher
                 }
             }
 
-            throw new InvalidDataException(propertyName + " object is not closed.");
+            throw new InvalidDataException(propertyName + " 항목이 제대로 닫히지 않았습니다.");
         }
 
         private static string TryReadStringProperty(string json, string propertyName)

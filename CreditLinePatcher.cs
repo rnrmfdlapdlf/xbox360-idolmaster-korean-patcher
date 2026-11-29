@@ -180,7 +180,7 @@ namespace ImasKoreanPatcher
                 Buffer.BlockCopy(data, tableOffset + 12, pad, 0, 4);
                 if (offset + size > data.Length)
                 {
-                    throw new InvalidDataException("SCB section extends past file end.");
+                    throw new GameDataException("SCB 구역이 파일 끝을 넘어갑니다.");
                 }
 
                 byte[] sectionData = new byte[size];

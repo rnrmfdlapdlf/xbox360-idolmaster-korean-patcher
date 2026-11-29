@@ -35,8 +35,8 @@ namespace ImasKoreanPatcher
             BnaEntry entry = FindEntry(internalPath);
             if (replacement.Length != entry.Size)
             {
-                throw new InvalidDataException(
-                    "Replacement size mismatch for " + internalPath + ": "
+                throw new GameDataException(
+                    "교체할 데이터 크기가 다릅니다: " + internalPath + ": "
                     + replacement.Length.ToString() + " != " + entry.Size.ToString());
             }
 
@@ -59,21 +59,21 @@ namespace ImasKoreanPatcher
                 }
             }
 
-            throw new FileNotFoundException("BNA entry was not found.", internalPath);
+            throw new FileNotFoundException("BNA 항목을 찾을 수 없습니다.", internalPath);
         }
 
         private static List<BnaEntry> Parse(byte[] bytes)
         {
             if (bytes.Length < 8 || bytes[0] != (byte)'B' || bytes[1] != (byte)'N' || bytes[2] != (byte)'A' || bytes[3] != (byte)'0')
             {
-                throw new InvalidDataException("BNA0 magic missing.");
+                throw new GameDataException("BNA 파일 형식이 아닙니다(BNA0 표시 없음).");
             }
 
             int count = (int)ReadU32(bytes, 4);
             int tableEnd = 8 + count * 16;
             if (tableEnd > bytes.Length)
             {
-                throw new InvalidDataException("BNA table extends past file end.");
+                throw new GameDataException("BNA 목록이 파일 끝을 넘어갑니다.");
             }
 
             List<BnaEntry> rows = new List<BnaEntry>();
@@ -86,7 +86,7 @@ namespace ImasKoreanPatcher
                 int size = (int)ReadU32(bytes, rowOffset + 12);
                 if (dataOffset < 0 || size < 0 || dataOffset + size > bytes.Length)
                 {
-                    throw new InvalidDataException("BNA entry extends past file end.");
+                    throw new GameDataException("BNA 항목이 파일 끝을 넘어갑니다.");
                 }
 
                 string path;

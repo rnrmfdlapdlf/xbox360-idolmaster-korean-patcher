@@ -17,7 +17,7 @@ namespace ImasKoreanPatcher
             fontCollection.AddFontFile(fontPath);
             if (fontCollection.Families.Length == 0)
             {
-                throw new InvalidOperationException("Font file did not expose any font families.");
+                throw new InvalidOperationException("글꼴 파일에서 글꼴 정보를 읽을 수 없습니다.");
             }
 
             fontFamily = fontCollection.Families[0];
@@ -71,7 +71,7 @@ namespace ImasKoreanPatcher
                 if (bounds.Width > width + 0.5f || bounds.Height > height + 0.5f)
                 {
                     throw new InvalidOperationException(
-                        "Symbol U+" + ((int)ch).ToString("X4") + " does not fit its " + width + "x" + height + " atlas box.");
+                        "기호 U+" + ((int)ch).ToString("X4") + "이(가) " + width + "x" + height + " 글자 칸에 들어가지 않습니다.");
                 }
 
                 float baselineFromOrigin = fontSize * fontFamily.GetCellAscent(style) / fontFamily.GetEmHeight(style);

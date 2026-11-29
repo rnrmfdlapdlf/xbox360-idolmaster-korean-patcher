@@ -54,7 +54,7 @@ namespace ImasKoreanPatcher
 
             if (result.VerificationErrors > 0)
             {
-                throw new InvalidOperationException("BXR string-pool verification failed.");
+                throw new GameDataException("BXR 문자열 영역 검증에 실패했습니다.");
             }
 
             return result;

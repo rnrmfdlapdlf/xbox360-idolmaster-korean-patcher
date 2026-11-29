@@ -62,7 +62,7 @@ namespace ImasKoreanPatcher
 
             if (targetCount != 1 || target == null)
             {
-                throw new InvalidDataException(
+                throw new GameDataException(
                     String.Format("lesson.bxr 대상 수가 예상과 다릅니다: {0:N0}개", targetCount));
             }
 
@@ -102,7 +102,7 @@ namespace ImasKoreanPatcher
                     BnaContainerEntry verifiedEntry = verifiedBna.Entries[index];
                     if (index != targetPosition && !BytesEqual(originalEntryData[index], verifiedEntry.Data))
                     {
-                        throw new InvalidDataException(
+                        throw new GameDataException(
                             String.Format("레슨 패치 중 대상 외 BNA 엔트리가 변경되었습니다: {0}", verifiedEntry.Path));
                     }
 
@@ -165,7 +165,7 @@ namespace ImasKoreanPatcher
                     {
                         if (current.Value != 0)
                         {
-                            throw new InvalidDataException(
+                            throw new GameDataException(
                                 String.Format("예상하지 못한 레슨 0 필드 값입니다: {0}.{1}={2}", rowPair.Key, statName, current.Value));
                         }
 
@@ -191,7 +191,7 @@ namespace ImasKoreanPatcher
                     }
                     else
                     {
-                        throw new InvalidDataException(
+                        throw new GameDataException(
                             String.Format(
                                 "예상하지 못한 레슨 능력치 값입니다: {0}.{1}={2}, 예상 {3} 또는 {4}",
                                 rowPair.Key,
@@ -207,7 +207,7 @@ namespace ImasKoreanPatcher
                 (alreadyDoubled != 0 && alreadyDoubled != ExpectedNonzeroCount) ||
                 zeroFields != ExpectedZeroCount)
             {
-                throw new InvalidDataException(
+                throw new GameDataException(
                     String.Format(
                         "레슨 능력치 필드 수가 예상과 다르거나 원본값과 2배값이 섞여 있습니다: 원본 {0}, 2배 {1}, 0 {2}",
                         originalNonzero,
@@ -238,7 +238,7 @@ namespace ImasKoreanPatcher
                     int actual = verifiedRows[rowPair.Key][statName].Value;
                     if (actual != target)
                     {
-                        throw new InvalidDataException(
+                        throw new GameDataException(
                             String.Format("레슨 능력치 패치 검증 실패: {0}.{1}={2}, 목표 {3}", rowPair.Key, statName, actual, target));
                     }
                 }
@@ -385,7 +385,7 @@ namespace ImasKoreanPatcher
 
             if (rows.Count != ExpectedRows.Count)
             {
-                throw new InvalidDataException(
+                throw new GameDataException(
                     String.Format("lesson.bxr 레슨 행 수가 예상과 다릅니다: {0:N0}개", rows.Count));
             }
 

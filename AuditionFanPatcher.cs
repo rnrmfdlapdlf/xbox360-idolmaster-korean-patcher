@@ -101,7 +101,7 @@ namespace ImasKoreanPatcher
 
             if (result.Errors > 0 || result.VerificationErrors > 0)
             {
-                throw new InvalidOperationException("\uc624\ub514\uc158 \uce58\ud2b8 \ud328\uce58 \uc911 \uc624\ub958\uac00 \ubc1c\uc0dd\ud588\uc2b5\ub2c8\ub2e4.");
+                throw new GameDataException("\uc624\ub514\uc158 \uce58\ud2b8 \ud328\uce58 \uc911 \uc624\ub958\uac00 \ubc1c\uc0dd\ud588\uc2b5\ub2c8\ub2e4.");
             }
 
             if (progress != null)
@@ -275,9 +275,9 @@ namespace ImasKoreanPatcher
                     {
                         if (row.FanValue != expectedFan)
                         {
-                            throw new InvalidDataException(
+                            throw new GameDataException(
                                 String.Format(
-                                    "Unexpected fan value for {0}: {1}, expected {2}.",
+                                    "예상과 다른 팬 수 값입니다: {0} = {1}, 예상 {2}",
                                     row.ProgramId,
                                     row.FanValue,
                                     expectedFan));
@@ -305,9 +305,9 @@ namespace ImasKoreanPatcher
 
             if (matchedRows != ExpectedProgramCount)
             {
-                throw new InvalidDataException(
+                throw new GameDataException(
                     String.Format(
-                        "Unexpected audition program count: {0}, expected {1}.",
+                        "오디션 프로그램 수가 예상과 다릅니다: {0}개, 예상 {1}개",
                         matchedRows,
                         ExpectedProgramCount));
             }

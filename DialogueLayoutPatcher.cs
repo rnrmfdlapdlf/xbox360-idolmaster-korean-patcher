@@ -27,7 +27,7 @@ namespace ImasKoreanPatcher
         {
             if (data.Length < 24 || Encoding.ASCII.GetString(data, 0, 4) != "BXR0")
             {
-                throw new InvalidDataException("Dialogue layout BXR0 magic missing.");
+                throw new GameDataException("대사 레이아웃 파일 형식이 아닙니다(BXR0 표시 없음).");
             }
 
             int typeCount = ReadInt(data, 4);
@@ -40,7 +40,7 @@ namespace ImasKoreanPatcher
             int poolStart = checked(attributeStart + attributeCount * 12);
             if (poolSize <= 0 || checked(poolStart + poolSize) != data.Length)
             {
-                throw new InvalidDataException("Invalid dialogue layout BXR sections.");
+                throw new GameDataException("대사 레이아웃 BXR 구역이 잘못되었습니다.");
             }
 
             int targetAttribute = -1;
@@ -57,7 +57,7 @@ namespace ImasKoreanPatcher
                 if (type < 0 || type >= typeCount ||
                     ReadPoolString(data, poolStart, ReadInt(data, 24 + type * 4)) != "text")
                 {
-                    throw new InvalidDataException("Dialogue message node is not text.");
+                    throw new GameDataException("대사 메시지 항목이 텍스트가 아닙니다.");
                 }
 
                 string y = null;
@@ -68,13 +68,13 @@ namespace ImasKoreanPatcher
                 {
                     if (attribute < 0 || attribute >= attributeCount || ++visited > attributeCount)
                     {
-                        throw new InvalidDataException("Invalid dialogue attribute chain.");
+                        throw new GameDataException("대사 속성 연결이 잘못되었습니다.");
                     }
                     int offset = attributeStart + attribute * 12;
                     int attributeType = ReadInt(data, offset + 4);
                     if (attributeType < 0 || attributeType >= attributeTypeCount)
                     {
-                        throw new InvalidDataException("Invalid dialogue attribute type.");
+                        throw new GameDataException("대사 속성 형식이 잘못되었습니다.");
                     }
                     string name = ReadPoolString(data, poolStart,
                         ReadInt(data, 24 + (typeCount + attributeType) * 4));
@@ -85,7 +85,7 @@ namespace ImasKoreanPatcher
                         if (targetAttribute >= 0 ||
                             (text != OriginalX && text != PreviousTestX && text != TargetX))
                         {
-                            throw new InvalidDataException("Unexpected or duplicate dialogue X coordinate.");
+                            throw new GameDataException("대사 X 좌표가 예상과 다르거나 중복되었습니다.");
                         }
                         targetAttribute = offset + 8;
                     }
@@ -95,13 +95,13 @@ namespace ImasKoreanPatcher
                 }
                 if (y != "598" || size != "32")
                 {
-                    throw new InvalidDataException("Unexpected dialogue Y coordinate or font size.");
+                    throw new GameDataException("대사 Y 좌표나 글자 크기가 예상과 다릅니다.");
                 }
             }
 
             if (targetAttribute < 0)
             {
-                throw new InvalidDataException("Dialogue message X coordinate was not found.");
+                throw new GameDataException("대사 메시지의 X 좌표를 찾을 수 없습니다.");
             }
             if (ReadPoolString(data, poolStart, ReadInt(data, targetAttribute)) == TargetX)
             {
@@ -127,14 +127,14 @@ namespace ImasKoreanPatcher
                 data[targetAttribute + 3] = (byte)relative;
                 return true;
             }
-            throw new InvalidDataException("Dialogue target X coordinate is missing from the string pool.");
+            throw new GameDataException("대사 목표 X 좌표가 문자열 영역에 없습니다.");
         }
 
         private static int ReadInt(byte[] data, int offset)
         {
             if (offset < 0 || offset > data.Length - 4)
             {
-                throw new InvalidDataException("Dialogue layout read is out of bounds.");
+                throw new GameDataException("대사 레이아웃을 읽는 위치가 범위를 벗어났습니다.");
             }
             return (data[offset] << 24) | (data[offset + 1] << 16)
                 | (data[offset + 2] << 8) | data[offset + 3];
@@ -144,11 +144,11 @@ namespace ImasKoreanPatcher
         {
             if (relative < 0 || relative >= data.Length - poolStart)
             {
-                throw new InvalidDataException("Dialogue string offset is out of bounds.");
+                throw new GameDataException("대사 문자열 위치가 범위를 벗어났습니다.");
             }
             int start = poolStart + relative;
             int end = Array.IndexOf(data, (byte)0, start);
-            if (end < 0) throw new InvalidDataException("Unterminated dialogue layout string.");
+            if (end < 0) throw new GameDataException("대사 레이아웃 문자열이 끝나지 않았습니다.");
             return Encoding.UTF8.GetString(data, start, end - start);
         }
     }

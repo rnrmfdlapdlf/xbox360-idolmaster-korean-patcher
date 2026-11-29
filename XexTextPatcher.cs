@@ -216,7 +216,7 @@ namespace ImasKoreanPatcher
             PatchBootLogoProjectHeight(data, result);
             if (result.BootLogoLayoutPatched == 0 && result.BootLogoLayoutAlreadyPatched == 0)
             {
-                throw new InvalidDataException("Required layout was not found in default.xex.");
+                throw new GameDataException("default.xex에서 필요한 레이아웃을 찾을 수 없습니다.");
             }
 
             PatchEndingProjectLogoHeight(data, result);
@@ -294,7 +294,7 @@ namespace ImasKoreanPatcher
                 originalOffset = FindUniquePattern(
                     data,
                     SpecialAudition3OnlineGatePattern,
-                    "Special Audition 3 online gate");
+                    "특별 오디션 3 온라인 조건 코드");
                 Buffer.BlockCopy(
                     UnconditionalBranchForward20,
                     0,
@@ -310,12 +310,12 @@ namespace ImasKoreanPatcher
                 FindUniquePattern(
                     data,
                     SpecialAudition3UnlockedGatePattern,
-                    "patched Special Audition 3 online gate");
+                    "패치된 특별 오디션 3 온라인 조건 코드");
                 result.SpecialAudition3GatesAlreadyPatched++;
                 return;
             }
 
-            throw new InvalidDataException("Special Audition 3 online gate was not found in default.xex.");
+            throw new GameDataException("default.xex에서 특별 오디션 3 온라인 조건 코드를 찾을 수 없습니다.");
         }
 
         private static void PatchBootLogoProjectHeight(byte[] data, XexPatchResult result)
@@ -339,7 +339,7 @@ namespace ImasKoreanPatcher
             offset = FindPattern(data, BootLogoProjectHeightSharedPattern);
             if (offset >= 0)
             {
-                offset = FindUniquePattern(data, BootLogoProjectHeightSharedPattern, "required project height");
+                offset = FindUniquePattern(data, BootLogoProjectHeightSharedPattern, "프로젝트 로고 높이 코드");
                 Buffer.BlockCopy(BootLogoProjectHeight512, 0, data, offset, BootLogoProjectHeight512.Length);
                 result.BootLogoLayoutPatched++;
                 return;
@@ -348,7 +348,7 @@ namespace ImasKoreanPatcher
             offset = FindPattern(data, BootLogoProjectHeight384SharedPattern);
             if (offset >= 0)
             {
-                offset = FindUniquePattern(data, BootLogoProjectHeight384SharedPattern, "required project height 384");
+                offset = FindUniquePattern(data, BootLogoProjectHeight384SharedPattern, "프로젝트 로고 높이(384) 코드");
                 Buffer.BlockCopy(BootLogoProjectHeight512, 0, data, offset, BootLogoProjectHeight512.Length);
                 result.BootLogoLayoutPatched++;
                 return;
@@ -362,14 +362,14 @@ namespace ImasKoreanPatcher
 
             if (FindPattern(data, BootLogoProjectHeight512SharedPattern) >= 0)
             {
-                FindUniquePattern(data, BootLogoProjectHeight512SharedPattern, "patched required project height");
+                FindUniquePattern(data, BootLogoProjectHeight512SharedPattern, "패치된 프로젝트 로고 높이 코드");
                 result.BootLogoLayoutAlreadyPatched++;
             }
         }
 
         private static void PatchEndingProjectLogoHeight(byte[] data, XexPatchResult result)
         {
-            int nameOffset = FindUniquePattern(data, EndingProjectLogoName, "ending project logo name");
+            int nameOffset = FindUniquePattern(data, EndingProjectLogoName, "엔딩 프로젝트 로고 이름");
             uint nameRuntimeAddress = FileOffsetToRuntimeAddress(data, nameOffset);
             byte[] originalPattern = BuildEndingProjectLogoLayoutPattern(nameRuntimeAddress, EndingProjectLogoHeight248);
             byte[] patchedPattern = BuildEndingProjectLogoLayoutPattern(nameRuntimeAddress, BootLogoProjectHeight512);
@@ -377,9 +377,9 @@ namespace ImasKoreanPatcher
             List<int> patchedOffsets = FindAllPatternOffsets(data, patchedPattern);
             if (originalOffsets.Count + patchedOffsets.Count != EndingProjectLogoLayoutCount)
             {
-                throw new InvalidDataException(
+                throw new GameDataException(
                     String.Format(
-                        "Expected {0} ending project logo layouts in default.xex, found {1} original and {2} patched.",
+                        "default.xex의 엔딩 프로젝트 로고 레이아웃 수가 예상과 다릅니다: 예상 {0}개, 원본 {1}개, 패치됨 {2}개",
                         EndingProjectLogoLayoutCount,
                         originalOffsets.Count,
                         patchedOffsets.Count));
@@ -532,24 +532,24 @@ namespace ImasKoreanPatcher
             byte[] payload = new byte[encoded.Length + 2];
             Buffer.BlockCopy(encoded, 0, payload, 0, encoded.Length);
 
-            int caveAnchorOffset = FindUniquePattern(data, MakotoCaveAnchorPattern, "Makoto relocation cave anchor");
+            int caveAnchorOffset = FindUniquePattern(data, MakotoCaveAnchorPattern, "마코토 문자열 이동 위치 기준점");
             int relocatedStringOffset = caveAnchorOffset + MakotoCaveAnchorPattern.Length;
             if (relocatedStringOffset < 0 || relocatedStringOffset + payload.Length > data.Length)
             {
-                throw new InvalidDataException("Makoto relocation string would be outside default.xex.");
+                throw new GameDataException("마코토 문자열을 옮길 위치가 default.xex 범위를 벗어납니다.");
             }
 
             for (int index = 0; index < payload.Length; index++)
             {
                 if (data[relocatedStringOffset + index] != 0)
                 {
-                    throw new InvalidDataException("Makoto relocation cave is not empty in default.xex.");
+                    throw new GameDataException("default.xex에서 마코토 문자열을 옮길 빈 공간이 비어 있지 않습니다.");
                 }
             }
 
             uint originalRuntimeAddress = FileOffsetToRuntimeAddress(data, originalStringOffset);
             byte[] pointerPattern = BuildMakotoPointerPattern(originalRuntimeAddress);
-            int pointerCodeOffset = FindUniquePattern(data, pointerPattern, "Makoto string pointer code");
+            int pointerCodeOffset = FindUniquePattern(data, pointerPattern, "마코토 문자열 포인터 코드");
             uint relocatedRuntimeAddress = FileOffsetToRuntimeAddress(data, relocatedStringOffset);
 
             Buffer.BlockCopy(payload, 0, data, relocatedStringOffset, payload.Length);
@@ -585,7 +585,7 @@ namespace ImasKoreanPatcher
             int optionalHeaderOffset = peOffset + 24;
             if (ReadU16Le(data, optionalHeaderOffset) != 0x10B)
             {
-                throw new InvalidDataException("Embedded default.xex image is not PE32.");
+                throw new GameDataException("default.xex 안의 실행 이미지가 PE32 형식이 아닙니다.");
             }
 
             uint imageBase = ReadU32Le(data, optionalHeaderOffset + 28);
@@ -605,7 +605,7 @@ namespace ImasKoreanPatcher
                 }
             }
 
-            throw new InvalidDataException("Could not map default.xex file offset to a runtime address.");
+            throw new GameDataException("default.xex 파일 위치를 실행 주소로 바꿀 수 없습니다.");
         }
 
         private static int FindEmbeddedPeImageOffset(byte[] data)
@@ -631,7 +631,7 @@ namespace ImasKoreanPatcher
                 }
             }
 
-            throw new InvalidDataException("Could not find the embedded PE image in default.xex.");
+            throw new GameDataException("default.xex 안에서 실행 이미지(PE)를 찾을 수 없습니다.");
         }
 
         private static int FindUniquePattern(byte[] data, byte[] pattern, string label)
@@ -639,7 +639,7 @@ namespace ImasKoreanPatcher
             int found = FindPattern(data, pattern);
             if (found < 0)
             {
-                throw new InvalidDataException(label + " was not found in default.xex.");
+                throw new GameDataException("default.xex에서 " + label + "을(를) 찾을 수 없습니다.");
             }
 
             for (int offset = found + 1; offset <= data.Length - pattern.Length; offset++)
@@ -656,7 +656,7 @@ namespace ImasKoreanPatcher
 
                 if (matched)
                 {
-                    throw new InvalidDataException(label + " is not unique in default.xex.");
+                    throw new GameDataException("default.xex에 " + label + "이(가) 여러 개 있습니다.");
                 }
             }
 
@@ -667,7 +667,7 @@ namespace ImasKoreanPatcher
         {
             if (offset < 0 || offset + 2 > data.Length)
             {
-                throw new InvalidDataException("Unexpected end of default.xex while reading PE metadata.");
+                throw new GameDataException("default.xex의 실행 정보를 읽는 중 파일이 끝났습니다.");
             }
 
             return data[offset] | (data[offset + 1] << 8);
@@ -682,7 +682,7 @@ namespace ImasKoreanPatcher
         {
             if (offset < 0 || offset + 4 > data.Length)
             {
-                throw new InvalidDataException("Unexpected end of default.xex while reading PE metadata.");
+                throw new GameDataException("default.xex의 실행 정보를 읽는 중 파일이 끝났습니다.");
             }
 
             return (uint)(data[offset]

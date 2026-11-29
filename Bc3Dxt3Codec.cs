@@ -31,7 +31,7 @@ namespace ImasKoreanPatcher
         {
             if (rgba == null || rgba.Length != checked(width * height * 4))
             {
-                throw new ArgumentException("RGBA data dimensions do not match the texture.", "rgba");
+                throw new ArgumentException("RGBA 데이터 크기가 텍스처와 맞지 않습니다.", "rgba");
             }
 
             byte[] block = new byte[16];

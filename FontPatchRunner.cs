@@ -111,7 +111,7 @@ namespace ImasKoreanPatcher
 
             if (pendingDraws.Count == 0)
             {
-                throw new InvalidOperationException("No Korean glyphs were patched into font27.nut.");
+                throw new GameDataException("font27.nut에 한글 글자를 하나도 넣지 못했습니다.");
             }
 
             for (int index = 0; index < guardRects.Count; index++)
@@ -151,13 +151,13 @@ namespace ImasKoreanPatcher
                 NfhGlyph glyph = nfh.FindGlyph(symbol);
                 if (glyph == null)
                 {
-                    throw new InvalidDataException("The Xbox font does not contain the symbol glyph U+" + ((int)symbol).ToString("X4") + ".");
+                    throw new GameDataException("게임 글꼴에 기호 글자(U+" + ((int)symbol).ToString("X4") + ")가 없습니다.");
                 }
 
                 NutTexturePage page = texture.GetPage(glyph.PageIndex);
                 if (page == null)
                 {
-                    throw new InvalidDataException("The Xbox font symbol glyph references a missing texture page.");
+                    throw new GameDataException("게임 글꼴의 기호 글자가 없는 텍스처 페이지를 가리킵니다.");
                 }
 
                 int x = glyph.X;
@@ -166,7 +166,7 @@ namespace ImasKoreanPatcher
                 int height = glyph.AtlasHeight;
                 if (x < 0 || y < 0 || x + width > page.Width || y + height > page.Height)
                 {
-                    throw new InvalidDataException("The Xbox font symbol glyph is outside its texture page.");
+                    throw new GameDataException("게임 글꼴의 기호 글자가 텍스처 페이지 범위를 벗어납니다.");
                 }
 
                 int baselineY = glyph.BearingY - DonorBearingY + CommonBaselineY;
@@ -189,13 +189,13 @@ namespace ImasKoreanPatcher
             NfhGlyph glyph = nfh.FindGlyph('~');
             if (glyph == null)
             {
-                throw new InvalidDataException("The Xbox font does not contain the U+007E tilde glyph.");
+                throw new GameDataException("게임 글꼴에 물결표(U+007E) 글자가 없습니다.");
             }
 
             NutTexturePage page = texture.GetPage(glyph.PageIndex);
             if (page == null)
             {
-                throw new InvalidDataException("The Xbox font tilde glyph references a missing texture page.");
+                throw new GameDataException("게임 글꼴의 물결표 글자가 없는 텍스처 페이지를 가리킵니다.");
             }
 
             int x = glyph.BitmapX;
@@ -204,7 +204,7 @@ namespace ImasKoreanPatcher
             int height = glyph.BitmapHeight;
             if (x < 0 || y < 0 || x + width > page.Width || y + height > page.Height)
             {
-                throw new InvalidDataException("The Xbox font tilde glyph is outside its texture page.");
+                throw new GameDataException("게임 글꼴의 물결표 글자가 텍스처 페이지 범위를 벗어납니다.");
             }
 
             byte[] centeredTilde = GlyphAlphaRenderer.RenderCenteredTilde(width, height);
@@ -258,7 +258,7 @@ namespace ImasKoreanPatcher
         {
             if (!File.Exists(path))
             {
-                throw new FileNotFoundException(label + " was not found.", path);
+                throw new FileNotFoundException(label + "을(를) 찾을 수 없습니다.", path);
             }
         }
 

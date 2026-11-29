@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,7 +15,7 @@ namespace ImasKoreanPatcher
         private const string HomePageUrl = "https://rnrmfdlapdlf.github.io/";
 
         private Panel dropPanel;
-        private Label isoStatusLabel;
+        private Label sourceStatusLabel;
         private Label titleUpdateStatusLabel;
         private CheckBox doubleAuditionFansCheckBox;
         private CheckBox ensureAuditionPassCountCheckBox;
@@ -22,13 +23,14 @@ namespace ImasKoreanPatcher
         private CheckBox specialAudition3AlwaysOpenCheckBox;
         private CheckBox activityStopMenuCheckBox;
         private CheckBox communicationPerfectCheckBox;
-        private RadioButton outputIsoRadioButton;
-        private RadioButton outputGodRadioButton;
+        private CheckBox outputIsoCheckBox;
+        private CheckBox outputGodCheckBox;
+        private CheckBox outputXexCheckBox;
         private XboxButton patchButton;
         private ThemedProgressBar progressBar;
         private TextBox statusTextBox;
 
-        private string selectedIsoPath;
+        private GameSource selectedSource;
         // xextool.exe 6.3은 Assets\Tools에 함께 들어 있다.
         private readonly string bundledXexToolPath = Path.Combine(
             FindAssetsRoot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets")),
@@ -58,8 +60,8 @@ namespace ImasKoreanPatcher
             Font = new Font("Malgun Gothic", 9F, FontStyle.Regular, GraphicsUnit.Point);
             BackColor = UiTheme.PageBackground;
             ForeColor = UiTheme.Text;
-            MinimumSize = new Size(1000, 620);
-            Size = new Size(1100, 640);
+            MinimumSize = new Size(1000, 660);
+            Size = new Size(1100, 680);
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
             AllowDrop = true;
@@ -113,7 +115,7 @@ namespace ImasKoreanPatcher
             statusTextBox.TabStop = true;
             statusTextBox.Text = String.Join(Environment.NewLine, new string[]
             {
-                "원본 ISO를 넣고 [한글 패치] 버튼을 눌러 주세요.",
+                "원본 게임(ISO 파일 / XEX 폴더 / GOD 폴더)을 넣고 [한글 패치] 버튼을 눌러 주세요.",
                 "TU 파일을 함께 넣으면 타이틀 업데이트가 자동으로 반영됩니다."
             });
             statusCard.Controls.Add(statusTextBox);
@@ -217,13 +219,15 @@ namespace ImasKoreanPatcher
             panel.Controls.Add(inner);
             panel.Controls.Add(new PillLabel("원본 파일"));
 
-            DropZone dropZone = new DropZone("ISO 및 TU 파일을 여기에 드래그 & 드롭", "또는 클릭해서 파일 선택");
+            DropZone dropZone = new DropZone(
+                "게임 파일과 TU 파일을 여기에 드래그 & 드롭",
+                "ISO 파일 · XEX 폴더 · GOD 폴더 지원 (클릭해서 파일 선택)");
             dropZone.Dock = DockStyle.Fill;
             dropZone.Margin = new Padding(0);
             inner.Controls.Add(dropZone, 0, 1);
 
-            isoStatusLabel = CreateFileStatusLabel();
-            inner.Controls.Add(isoStatusLabel, 0, 3);
+            sourceStatusLabel = CreateFileStatusLabel();
+            inner.Controls.Add(sourceStatusLabel, 0, 3);
 
             titleUpdateStatusLabel = CreateFileStatusLabel();
             inner.Controls.Add(titleUpdateStatusLabel, 0, 4);
@@ -266,7 +270,7 @@ namespace ImasKoreanPatcher
 
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.ColumnCount = 1;
-            layout.RowCount = 11;
+            layout.RowCount = 13;
             layout.Dock = DockStyle.Fill;
             layout.BackColor = UiTheme.CardBackground;
             float sectionHeight = 28F;
@@ -281,7 +285,9 @@ namespace ImasKoreanPatcher
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, ShowCommunicationPerfectCheat ? optionHeight : 0F));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, sectionWithDividerHeight));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             panel.Controls.Add(layout);
             panel.Controls.Add(new PillLabel("패치 옵션"));
@@ -312,29 +318,16 @@ namespace ImasKoreanPatcher
 
             layout.Controls.Add(CreateSectionLabel("출력 형식", true), 0, 8);
 
-            FlowLayoutPanel outputFormatPanel = new FlowLayoutPanel();
-            outputFormatPanel.Dock = DockStyle.Fill;
-            outputFormatPanel.FlowDirection = FlowDirection.LeftToRight;
-            outputFormatPanel.WrapContents = false;
-            outputFormatPanel.Margin = new Padding(0);
-            outputFormatPanel.Padding = new Padding(0);
-            outputFormatPanel.BackColor = UiTheme.CardBackground;
-            layout.Controls.Add(outputFormatPanel, 0, 9);
+            // 출력 형식은 여러 개를 함께 고를 수 있다.
+            outputIsoCheckBox = CreateOptionCheckBox("ISO");
+            outputIsoCheckBox.Checked = true;
+            layout.Controls.Add(outputIsoCheckBox, 0, 9);
 
-            outputIsoRadioButton = new RadioButton();
-            outputIsoRadioButton.AutoSize = true;
-            outputIsoRadioButton.Text = "ISO";
-            outputIsoRadioButton.ForeColor = UiTheme.Text;
-            outputIsoRadioButton.Margin = new Padding(4, 5, 24, 0);
-            outputIsoRadioButton.Checked = true;
-            outputFormatPanel.Controls.Add(outputIsoRadioButton);
+            outputGodCheckBox = CreateOptionCheckBox("GOD (Games on Demand)");
+            layout.Controls.Add(outputGodCheckBox, 0, 10);
 
-            outputGodRadioButton = new RadioButton();
-            outputGodRadioButton.AutoSize = true;
-            outputGodRadioButton.Text = "GOD (Games on Demand)";
-            outputGodRadioButton.ForeColor = UiTheme.Text;
-            outputGodRadioButton.Margin = new Padding(0, 5, 0, 0);
-            outputFormatPanel.Controls.Add(outputGodRadioButton);
+            outputXexCheckBox = CreateOptionCheckBox("XEX (폴더 추출형)");
+            layout.Controls.Add(outputXexCheckBox, 0, 11);
 
             return panel;
         }
@@ -395,8 +388,8 @@ namespace ImasKoreanPatcher
 
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
-                dialog.Title = "ISO 및 관련 파일 선택";
-                dialog.Filter = "지원 파일 (*.iso; TU*)|*.iso;TU*;*.xexp;*.tu|ISO files (*.iso)|*.iso|Title Update files (TU*;*.xexp;*.tu)|TU*;*.xexp;*.tu|All files (*.*)|*.*";
+                dialog.Title = "원본 게임 및 TU 파일 선택 (XEX는 default.xex, GOD는 헤더 파일 선택)";
+                dialog.Filter = "지원 파일 (*.iso; default.xex; GOD 헤더; TU*)|*.iso;default.xex;*.;TU*;*.xexp;*.tu|ISO files (*.iso)|*.iso|XEX (default.xex)|default.xex|Title Update files (TU*;*.xexp;*.tu)|TU*;*.xexp;*.tu|All files (*.*)|*.*";
                 dialog.Multiselect = true;
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                 {
@@ -416,7 +409,7 @@ namespace ImasKoreanPatcher
             string[] paths = TryGetDroppedFiles(e);
             if (!HasSupportedFile(paths))
             {
-                SetStatus("지원하는 ISO 또는 TU 파일을 선택해 주세요.");
+                SetStatus("지원하는 원본 게임(ISO 파일 / XEX 폴더 / GOD 폴더) 또는 TU 파일을 넣어 주세요.");
                 return;
             }
 
@@ -442,20 +435,13 @@ namespace ImasKoreanPatcher
 
             for (int index = 0; index < paths.Length; index++)
             {
-                if (IsIsoPath(paths[index]) || IsTitleUpdatePath(paths[index]))
+                if (GameSource.TryDetect(paths[index]) != null || IsTitleUpdatePath(paths[index]))
                 {
                     return true;
                 }
             }
 
             return false;
-        }
-
-        private static bool IsIsoPath(string path)
-        {
-            return !String.IsNullOrEmpty(path)
-                && File.Exists(path)
-                && String.Equals(Path.GetExtension(path), ".iso", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string FormatUnsupportedXexToolMessage(string detectedVersion)
@@ -470,7 +456,8 @@ namespace ImasKoreanPatcher
 
         private static bool IsTitleUpdatePath(string path)
         {
-            if (String.IsNullOrEmpty(path) || !File.Exists(path) || IsIsoPath(path))
+            // default.xex나 GOD 헤더도 TU와 같은 매직을 쓰므로, 원본 게임으로 판별되면 TU가 아니다.
+            if (String.IsNullOrEmpty(path) || !File.Exists(path) || GameSource.TryDetect(path) != null)
             {
                 return false;
             }
@@ -510,9 +497,10 @@ namespace ImasKoreanPatcher
             for (int index = 0; index < paths.Length; index++)
             {
                 string path = paths[index];
-                if (IsIsoPath(path))
+                GameSource source = GameSource.TryDetect(path);
+                if (source != null)
                 {
-                    selectedIsoPath = path;
+                    selectedSource = source;
                 }
                 else if (IsTitleUpdatePath(path))
                 {
@@ -526,7 +514,7 @@ namespace ImasKoreanPatcher
 
             progressBar.Value = 0;
             UpdateFileStatusDisplay();
-            int readyCount = (IsIsoPath(selectedIsoPath) ? 1 : 0)
+            int readyCount = (HasSelectedSource() ? 1 : 0)
                 + (IsTitleUpdatePath(selectedTitleUpdatePath) ? 1 : 0);
             if (unsupportedCount > 0)
             {
@@ -540,7 +528,7 @@ namespace ImasKoreanPatcher
 
         private void UpdateFileStatusDisplay()
         {
-            SetFileStatus(isoStatusLabel, "(필수) 원본 ISO", selectedIsoPath, true);
+            SetSourceStatus();
             SetFileStatus(titleUpdateStatusLabel, "(옵션) TU파일", selectedTitleUpdatePath, false);
 
             bool workerBusy = patchWorker != null && patchWorker.IsBusy;
@@ -565,7 +553,7 @@ namespace ImasKoreanPatcher
 
             if (patchButton != null)
             {
-                patchButton.Enabled = IsIsoPath(selectedIsoPath) && hasXexTool && !workerBusy;
+                patchButton.Enabled = HasSelectedSource() && hasXexTool && !workerBusy;
             }
 
             if (communicationPerfectCheckBox != null)
@@ -575,6 +563,25 @@ namespace ImasKoreanPatcher
                 {
                     communicationPerfectCheckBox.Checked = false;
                 }
+            }
+        }
+
+        private bool HasSelectedSource()
+        {
+            return selectedSource != null && selectedSource.Exists();
+        }
+
+        private void SetSourceStatus()
+        {
+            if (HasSelectedSource())
+            {
+                sourceStatusLabel.Text = "✅ 원본 게임 [" + selectedSource.KindLabel + "]  —  " + selectedSource.DisplayName;
+                sourceStatusLabel.ForeColor = UiTheme.Ready;
+            }
+            else
+            {
+                sourceStatusLabel.Text = "❌ (필수) 원본 게임 (ISO / XEX / GOD)";
+                sourceStatusLabel.ForeColor = UiTheme.Missing;
             }
         }
 
@@ -605,13 +612,22 @@ namespace ImasKoreanPatcher
 
         private void OnPatchButtonClick(object sender, EventArgs e)
         {
-            if (String.IsNullOrEmpty(selectedIsoPath))
+            if (!HasSelectedSource())
             {
-                SetStatus("패치할 ISO를 먼저 선택해 주세요.");
+                SetStatus("패치할 원본 게임(ISO / XEX / GOD)을 먼저 넣어 주세요.");
                 return;
             }
 
-            string isoPath = selectedIsoPath;
+            bool outputIso = outputIsoCheckBox.Checked;
+            bool outputGod = outputGodCheckBox.Checked;
+            bool outputXex = outputXexCheckBox.Checked;
+            if (!outputIso && !outputGod && !outputXex)
+            {
+                SetStatus("출력 형식을 하나 이상 선택해 주세요.");
+                return;
+            }
+
+            GameSource source = selectedSource;
             string xexToolPath = bundledXexToolPath;
             string titleUpdatePath = selectedTitleUpdatePath;
             // TU 파일을 넣었으면 타이틀 업데이트를 항상 반영한다.
@@ -629,7 +645,6 @@ namespace ImasKoreanPatcher
             bool ensureAuditionPassCount = ensureAuditionPassCountCheckBox != null && ensureAuditionPassCountCheckBox.Checked;
             bool doubleLessonGains = doubleLessonGainsCheckBox != null && doubleLessonGainsCheckBox.Checked;
             bool communicationPerfect = ShowCommunicationPerfectCheat && communicationPerfectCheckBox != null && communicationPerfectCheckBox.Checked;
-            bool outputGod = outputGodRadioButton != null && outputGodRadioButton.Checked;
             patchButton.Enabled = false;
             doubleAuditionFansCheckBox.Enabled = false;
             ensureAuditionPassCountCheckBox.Enabled = false;
@@ -637,8 +652,9 @@ namespace ImasKoreanPatcher
             specialAudition3AlwaysOpenCheckBox.Enabled = false;
             activityStopMenuCheckBox.Enabled = false;
             communicationPerfectCheckBox.Enabled = false;
-            outputIsoRadioButton.Enabled = false;
-            outputGodRadioButton.Enabled = false;
+            outputIsoCheckBox.Enabled = false;
+            outputGodCheckBox.Enabled = false;
+            outputXexCheckBox.Enabled = false;
             dropPanel.Enabled = false;
             progressBar.Value = 0;
             SetStatus("패치 실행 중...");
@@ -649,7 +665,7 @@ namespace ImasKoreanPatcher
             {
                 RunIsoRoundTrip(
                     (BackgroundWorker)workerSender,
-                    isoPath,
+                    source,
                     xexToolPath,
                     titleUpdatePath,
                     applyTitleUpdate,
@@ -659,7 +675,9 @@ namespace ImasKoreanPatcher
                     unlockSpecialAudition3,
                     addActivityStopMenu,
                     communicationPerfect,
-                    outputGod);
+                    outputIso,
+                    outputGod,
+                    outputXex);
             };
             patchWorker.ProgressChanged += delegate(object workerSender, ProgressChangedEventArgs progressArgs)
             {
@@ -676,21 +694,38 @@ namespace ImasKoreanPatcher
                 doubleAuditionFansCheckBox.Enabled = true;
                 ensureAuditionPassCountCheckBox.Enabled = true;
                 doubleLessonGainsCheckBox.Enabled = true;
-                outputIsoRadioButton.Enabled = true;
-                outputGodRadioButton.Enabled = true;
+                outputIsoCheckBox.Enabled = true;
+                outputGodCheckBox.Enabled = true;
+                outputXexCheckBox.Enabled = true;
                 UpdateFileStatusDisplay();
                 if (completedArgs.Error != null)
                 {
-                    AppendStatus("오류: " + completedArgs.Error.Message);
+                    ShowPatchError(completedArgs.Error);
                     return;
                 }
             };
             patchWorker.RunWorkerAsync();
         }
 
+        // 게임 파일이 예상한 원본과 다르면 "원본 게임이 아닙니다."를 먼저 알리고, 자세한 이유를 덧붙인다.
+        private void ShowPatchError(Exception error)
+        {
+            for (Exception current = error; current != null; current = current.InnerException)
+            {
+                if (current is GameDataException)
+                {
+                    AppendStatus("오류: 원본 게임이 아닙니다. 패치하지 않은 원본 게임(ISO 파일 / XEX 폴더 / GOD 폴더)을 넣어 주세요.");
+                    AppendStatus("상세: " + current.Message);
+                    return;
+                }
+            }
+
+            AppendStatus("오류: " + error.Message);
+        }
+
         private void RunIsoRoundTrip(
             BackgroundWorker worker,
-            string isoPath,
+            GameSource source,
             string xexToolPath,
             string titleUpdatePath,
             bool applyTitleUpdate,
@@ -700,12 +735,14 @@ namespace ImasKoreanPatcher
             bool unlockSpecialAudition3,
             bool addActivityStopMenu,
             bool communicationPerfect,
-            bool outputGod)
+            bool outputIso,
+            bool outputGod,
+            bool outputXex)
         {
-            ReportStage(worker, 8, "입력 ISO 확인 중...");
-            if (!File.Exists(isoPath))
+            ReportStage(worker, 8, "원본 게임 확인 중...");
+            if (source == null || !source.Exists())
             {
-                throw new FileNotFoundException("선택한 ISO 파일이 존재하지 않습니다.", isoPath);
+                throw new FileNotFoundException("선택한 원본 게임이 존재하지 않습니다.", source == null ? null : source.Path);
             }
 
             string assetRoot = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets");
@@ -746,312 +783,425 @@ namespace ImasKoreanPatcher
                 throw new FileNotFoundException("한글 remap 데이터를 찾을 수 없습니다.", remapPath);
             }
 
-            string isoDirectory = Path.GetDirectoryName(isoPath);
-            if (String.IsNullOrEmpty(isoDirectory))
-            {
-                isoDirectory = Environment.CurrentDirectory;
-            }
-
-            string baseName = Path.GetFileNameWithoutExtension(isoPath);
-            string workRoot = GetAvailableDirectoryPath(Path.Combine(isoDirectory, baseName + "_patcher_work"));
+            string outputDirectory = source.OutputDirectory;
+            string baseName = source.BaseName;
+            string workRoot = GetAvailableDirectoryPath(Path.Combine(outputDirectory, baseName + "_patcher_work"));
             string extractRoot = Path.Combine(workRoot, "xiso_root");
 
-            // GOD 출력일 때는 재생성 ISO를 작업 폴더 안에 만들고, 변환 후 작업 폴더와 함께 지운다.
-            string outputIso;
-            string outputGodDirectory = null;
-            if (outputGod)
-            {
-                outputIso = Path.Combine(workRoot, baseName + "_repacked.iso");
-                outputGodDirectory = GetAvailableDirectoryPath(Path.Combine(isoDirectory, baseName + "_GOD"));
-            }
-            else
-            {
-                outputIso = GetAvailableFilePath(Path.Combine(isoDirectory, baseName + "_repacked.iso"));
-            }
+            // ISO는 체크했을 때만 원본 옆에 남긴다. GOD만 만들 때는 작업 폴더 안에 임시로 만들고 함께 지운다.
+            string outputIsoPath = outputIso
+                ? GetAvailableFilePath(Path.Combine(outputDirectory, baseName + "_repacked.iso"))
+                : Path.Combine(workRoot, baseName + "_repacked.iso");
+            string outputGodDirectory = outputGod
+                ? GetAvailableDirectoryPath(Path.Combine(outputDirectory, baseName + "_GOD"))
+                : null;
+            string outputXexDirectory = outputXex
+                ? GetAvailableDirectoryPath(Path.Combine(outputDirectory, baseName + "_XEX"))
+                : null;
 
-            Directory.CreateDirectory(extractRoot);
-
-            ReportStage(worker, 20, "원본 ISO 해제 중...");
-            RunTool(
-                exisoPath,
-                "-x -d " + QuoteArgument(extractRoot) + " " + QuoteArgument(isoPath),
-                Path.GetDirectoryName(exisoPath));
-
-            if (!Directory.Exists(extractRoot) || Directory.GetFileSystemEntries(extractRoot).Length == 0)
+            try
             {
-                throw new InvalidOperationException("ISO 해제 결과가 비어 있습니다.");
-            }
+                Directory.CreateDirectory(extractRoot);
+                PrepareExtractedGame(worker, source, exisoPath, workRoot, extractRoot);
 
-            bool titleUpdateApplied = false;
-            if (applyTitleUpdate)
-            {
-                ReportStage(worker, 27, "타이틀 업데이트 반영 중...");
-                TitleUpdatePatcher.Apply(
+                bool titleUpdateApplied = false;
+                if (applyTitleUpdate)
+                {
+                    ReportStage(worker, 27, "타이틀 업데이트 반영 중...");
+                    TitleUpdatePatcher.Apply(
+                        extractRoot,
+                        xexToolPath,
+                        titleUpdatePath,
+                        workRoot,
+                        delegate(int percent, string message)
+                        {
+                            Report(worker, percent, message);
+                        });
+                    titleUpdateApplied = true;
+                }
+
+                ReportStage(worker, 32, "번역/remap 데이터 로드 중...");
+                var translations = JsonTranslationStore.Load(translationsPath);
+                var defaultXexTranslations = JsonTranslationStore.Load(defaultXexTranslationsPath);
+                var bxrTranslations = BxrTextTranslationStore.Load(bxrTranslationsPath);
+                HangulRemapper remapper = HangulRemapper.Load(remapPath);
+                remapper.ValidateAll(translations.Values);
+                remapper.ValidateAll(defaultXexTranslations.Values);
+                remapper.ValidateAll(BxrTextTranslationStore.EnumerateTranslationTexts(bxrTranslations.Values));
+                XboxTextPatcher textPatcher = new XboxTextPatcher(translations, remapper);
+
+                ReportStage(worker, 35, "게임 텍스트 번역 중...");
+                TranslationPatchResult patchResult = textPatcher.PatchExtractedRoot(
+                    extractRoot,
+                    delegate(int percent, string message)
+                    {
+                        Report(worker, percent, message);
+                    });
+
+                if (patchResult.MsgEntriesPatched == 0)
+                {
+                    throw new GameDataException("반영된 번역 문자열이 0개입니다.");
+                }
+
+                CreditLinePatchResult creditLineResult = null;
+                /*
+                Disabled: m0377 renders a fallback glyph in the credits screen.
+                Keep this as a last-resort credit marker if no cleaner display path is found.
+                creditLineResult = CreditLinePatcher.PatchExtractedRoot(
+                    extractRoot,
+                    remapper,
+                    delegate(int percent, string message)
+                    {
+                        Report(worker, percent, message);
+                    });
+                ValidateCreditLinePatch(creditLineResult);
+                */
+
+                ReportStage(worker, 70, "BXR 번역 중...");
+                BxrTextPatcher bxrPatcher = new BxrTextPatcher(bxrTranslations, remapper);
+                BxrPatchResult bxrResult = bxrPatcher.PatchExtractedRoot(
+                    extractRoot,
+                    delegate(int percent, string message)
+                    {
+                        Report(worker, percent, message);
+                    });
+
+                if (bxrTranslations.Count > 0 && bxrResult.StringsPatched == 0)
+                {
+                    throw new GameDataException("BXR에 반영된 문자열이 0개입니다.");
+                }
+
+                ReportStage(worker, 72, "대사 시작 위치 조정 중...");
+                DialogueLayoutPatcher.PatchExtractedRoot(extractRoot);
+
+                LessonGainPatchResult lessonGainResult = null;
+                if (doubleLessonGains)
+                {
+                    ReportStage(worker, 72, "레슨 능력치 상승 2배 적용 중...");
+                    LessonGainPatcher lessonGainPatcher = new LessonGainPatcher();
+                    lessonGainResult = lessonGainPatcher.PatchExtractedRoot(
+                        extractRoot,
+                        delegate(int percent, string message)
+                        {
+                            Report(worker, percent, message);
+                        });
+
+                    if (!lessonGainResult.TargetBnaFound || lessonGainResult.TargetBxrEntriesSeen != 1)
+                    {
+                        throw new GameDataException("레슨 능력치 패치 대상을 찾을 수 없습니다.");
+                    }
+
+                    if (lessonGainResult.NonzeroValuesPatched == 0 && lessonGainResult.NonzeroValuesAlreadyPatched == 0)
+                    {
+                        throw new GameDataException("레슨 능력치 상승 2배에 반영된 필드가 0개입니다.");
+                    }
+                }
+
+                AuditionFanPatchResult auditionFanResult = null;
+                if (doubleAuditionFans || ensureAuditionPassCount)
+                {
+                    ReportStage(worker, 73, "오디션 옵션 적용 중...");
+                    AuditionFanPatcher auditionFanPatcher = new AuditionFanPatcher();
+                    auditionFanResult = auditionFanPatcher.PatchExtractedRoot(
+                        extractRoot,
+                        doubleAuditionFans,
+                        ensureAuditionPassCount,
+                        delegate(int percent, string message)
+                        {
+                            Report(worker, percent, message);
+                        });
+
+                    if (auditionFanResult.TargetBxrFilesSeen == 0)
+                    {
+                        throw new GameDataException("오디션 팬 증가량 패치 대상을 찾을 수 없습니다.");
+                    }
+
+                    if (doubleAuditionFans && auditionFanResult.FanValuesPatched == 0 && auditionFanResult.FanValuesAlreadyPatched == 0)
+                    {
+                        throw new GameDataException("오디션 팬 증가량에 반영된 필드가 0개입니다.");
+                    }
+
+                    if (ensureAuditionPassCount && auditionFanResult.PassValuesPatched == 0 && auditionFanResult.PassValuesAlreadyAtLeastTwo == 0)
+                    {
+                        throw new GameDataException("오디션 합격자수에 반영된 필드가 0개입니다.");
+                    }
+                }
+
+                ReportStage(worker, 75, "이미지 리소스 적용 중...");
+                ImageTexturePatcher imagePatcher = ImageTexturePatcher.Load(assetRoot);
+                ImageTexturePatchResult imageResult = imagePatcher.PatchExtractedRoot(
+                    extractRoot,
+                    delegate(int percent, string message)
+                    {
+                        Report(worker, percent, message);
+                    });
+
+                int imageTexturesChanged = imageResult.EntriesPatched + imageResult.EntriesAdded;
+                if (imageResult.ManifestRows > 0 && imageTexturesChanged == 0)
+                {
+                    throw new GameDataException("이미지에 반영된 텍스처가 0개입니다.");
+                }
+
+                if (imageResult.MissingAssets > 0 || imageResult.MissingBnaFiles > 0 || imageResult.MissingEntries > 0 || imageResult.Errors > 0)
+                {
+                    throw new InvalidOperationException(
+                        String.Format(
+                            "이미지 패치 중 누락이 있습니다. 이미지 파일 {0:N0}개, BNA {1:N0}개, 항목 {2:N0}개, 오류 {3:N0}개",
+                            imageResult.MissingAssets,
+                            imageResult.MissingBnaFiles,
+                            imageResult.MissingEntries,
+                            imageResult.Errors));
+                }
+
+                ReportStage(worker, 78, "XEX 번역 중...");
+                XexTextPatcher xexPatcher = new XexTextPatcher(defaultXexTranslations, remapper);
+                XexPatchResult xexResult = xexPatcher.PatchExtractedRoot(
                     extractRoot,
                     xexToolPath,
-                    titleUpdatePath,
+                    workRoot,
+                    true,
+                    unlockSpecialAudition3,
+                    addActivityStopMenu,
+                    communicationPerfect,
+                    delegate(int percent, string message)
+                    {
+                        Report(worker, percent, message);
+                    });
+
+                if (unlockSpecialAudition3 &&
+                    xexResult.SpecialAudition3GatesPatched == 0 &&
+                    xexResult.SpecialAudition3GatesAlreadyPatched == 0)
+                {
+                    throw new GameDataException("특별 오디션 3 상시 개방 패치가 반영되지 않았습니다.");
+                }
+
+                if (addActivityStopMenu &&
+                    xexResult.ActivityStopMenusPatched == 0 &&
+                    xexResult.ActivityStopMenusAlreadyPatched == 0)
+                {
+                    throw new GameDataException("활동 중단 메뉴 패치가 반영되지 않았습니다.");
+                }
+
+                if (communicationPerfect &&
+                    (xexResult.CommunicationPerfect == null ||
+                     xexResult.CommunicationPerfect.ResultBranchesPatched +
+                     xexResult.CommunicationPerfect.ResultBranchesAlreadyPatched != 1))
+                {
+                    throw new GameDataException("영업 결과 퍼펙트 판정 패치가 반영되지 않았습니다.");
+                }
+
+                ReportStage(worker, 82, "폰트 적용 중...");
+                FontPatchRunner.PatchExtractedRoot(
+                    extractRoot,
+                    assetRoot,
                     workRoot,
                     delegate(int percent, string message)
                     {
                         Report(worker, percent, message);
                     });
-                titleUpdateApplied = true;
-            }
 
-            ReportStage(worker, 32, "번역/remap 데이터 로드 중...");
-            var translations = JsonTranslationStore.Load(translationsPath);
-            var defaultXexTranslations = JsonTranslationStore.Load(defaultXexTranslationsPath);
-            var bxrTranslations = BxrTextTranslationStore.Load(bxrTranslationsPath);
-            HangulRemapper remapper = HangulRemapper.Load(remapPath);
-            remapper.ValidateAll(translations.Values);
-            remapper.ValidateAll(defaultXexTranslations.Values);
-            remapper.ValidateAll(BxrTextTranslationStore.EnumerateTranslationTexts(bxrTranslations.Values));
-            XboxTextPatcher textPatcher = new XboxTextPatcher(translations, remapper);
-
-            ReportStage(worker, 35, "게임 텍스트 번역 중...");
-            TranslationPatchResult patchResult = textPatcher.PatchExtractedRoot(
-                extractRoot,
-                delegate(int percent, string message)
-                {
-                    Report(worker, percent, message);
-                });
-
-            if (patchResult.MsgEntriesPatched == 0)
-            {
-                throw new InvalidOperationException("반영된 번역 문자열이 0개입니다.");
-            }
-
-            CreditLinePatchResult creditLineResult = null;
-            /*
-            Disabled: m0377 renders a fallback glyph in the credits screen.
-            Keep this as a last-resort credit marker if no cleaner display path is found.
-            creditLineResult = CreditLinePatcher.PatchExtractedRoot(
-                extractRoot,
-                remapper,
-                delegate(int percent, string message)
-                {
-                    Report(worker, percent, message);
-                });
-            ValidateCreditLinePatch(creditLineResult);
-            */
-
-            ReportStage(worker, 70, "BXR 번역 중...");
-            BxrTextPatcher bxrPatcher = new BxrTextPatcher(bxrTranslations, remapper);
-            BxrPatchResult bxrResult = bxrPatcher.PatchExtractedRoot(
-                extractRoot,
-                delegate(int percent, string message)
-                {
-                    Report(worker, percent, message);
-                });
-
-            if (bxrTranslations.Count > 0 && bxrResult.StringsPatched == 0)
-            {
-                throw new InvalidOperationException("BXR에 반영된 문자열이 0개입니다.");
-            }
-
-            ReportStage(worker, 72, "대사 시작 위치 조정 중...");
-            DialogueLayoutPatcher.PatchExtractedRoot(extractRoot);
-
-            LessonGainPatchResult lessonGainResult = null;
-            if (doubleLessonGains)
-            {
-                ReportStage(worker, 72, "레슨 능력치 상승 2배 적용 중...");
-                LessonGainPatcher lessonGainPatcher = new LessonGainPatcher();
-                lessonGainResult = lessonGainPatcher.PatchExtractedRoot(
+                ReportStage(worker, 89, "최종 리소스 정리 중...");
+                BootLogoInfoPatchResult bootLogoInfoResult = BootLogoInfoPatcher.PatchExtractedRoot(
                     extractRoot,
+                    assetRoot,
                     delegate(int percent, string message)
                     {
                         Report(worker, percent, message);
                     });
 
-                if (!lessonGainResult.TargetBnaFound || lessonGainResult.TargetBxrEntriesSeen != 1)
+                if (!bootLogoInfoResult.TargetBnaFound)
                 {
-                    throw new InvalidOperationException("레슨 능력치 패치 대상을 찾을 수 없습니다.");
+                    throw new GameDataException("필수 리소스 파일을 찾을 수 없습니다.");
                 }
 
-                if (lessonGainResult.NonzeroValuesPatched == 0 && lessonGainResult.NonzeroValuesAlreadyPatched == 0)
+                if (!bootLogoInfoResult.TargetEntryFound)
                 {
-                    throw new InvalidOperationException("레슨 능력치 상승 2배에 반영된 필드가 0개입니다.");
+                    throw new GameDataException("필수 리소스 항목을 찾을 수 없습니다.");
                 }
-            }
 
-            AuditionFanPatchResult auditionFanResult = null;
-            if (doubleAuditionFans || ensureAuditionPassCount)
-            {
-                ReportStage(worker, 73, "오디션 옵션 적용 중...");
-                AuditionFanPatcher auditionFanPatcher = new AuditionFanPatcher();
-                auditionFanResult = auditionFanPatcher.PatchExtractedRoot(
-                    extractRoot,
-                    doubleAuditionFans,
-                    ensureAuditionPassCount,
-                    delegate(int percent, string message)
+                if (!bootLogoInfoResult.EndingEntriesFound)
+                {
+                    throw new GameDataException("엔딩 패치 정보 로고 항목을 찾을 수 없습니다.");
+                }
+
+                List<string> outputPaths = new List<string>();
+                if (outputIso || outputGod)
+                {
+                    ReportStage(worker, 90, "번역된 파일로 ISO 재생성 중...");
+                    RunTool(
+                        exisoPath,
+                        "-c " + QuoteArgument(extractRoot) + " " + QuoteArgument(outputIsoPath),
+                        Path.GetDirectoryName(exisoPath));
+
+                    if (!File.Exists(outputIsoPath))
                     {
-                        Report(worker, percent, message);
-                    });
+                        throw new FileNotFoundException("재생성된 ISO를 찾을 수 없습니다.", outputIsoPath);
+                    }
 
-                if (auditionFanResult.TargetBxrFilesSeen == 0)
-                {
-                    throw new InvalidOperationException("오디션 팬 증가량 패치 대상을 찾을 수 없습니다.");
+                    if (new FileInfo(outputIsoPath).Length == 0)
+                    {
+                        throw new InvalidOperationException("재생성된 ISO 파일 크기가 0입니다.");
+                    }
+
+                    if (outputIso)
+                    {
+                        outputPaths.Add(outputIsoPath);
+                    }
                 }
 
-                if (doubleAuditionFans && auditionFanResult.FanValuesPatched == 0 && auditionFanResult.FanValuesAlreadyPatched == 0)
+                if (outputGod)
                 {
-                    throw new InvalidOperationException("오디션 팬 증가량에 반영된 필드가 0개입니다.");
+                    ReportStage(worker, 94, "ISO를 GOD 형식으로 변환 중...");
+                    Directory.CreateDirectory(outputGodDirectory);
+                    RunTool(
+                        iso2GodPath,
+                        QuoteArgument(outputIsoPath) + " " + QuoteArgument(outputGodDirectory),
+                        Path.GetDirectoryName(iso2GodPath));
+
+                    if (Directory.GetFiles(outputGodDirectory, "*", SearchOption.AllDirectories).Length == 0)
+                    {
+                        throw new InvalidOperationException("GOD 변환 결과가 비어 있습니다.");
+                    }
+
+                    outputPaths.Add(outputGodDirectory);
                 }
 
-                if (ensureAuditionPassCount && auditionFanResult.PassValuesPatched == 0 && auditionFanResult.PassValuesAlreadyAtLeastTwo == 0)
+                if (outputXex)
                 {
-                    throw new InvalidOperationException("오디션 합격자수에 반영된 필드가 0개입니다.");
+                    // ISO/GOD를 다 만든 뒤, 패치된 폴더를 그대로 결과 폴더로 옮긴다(같은 드라이브라 복사 없이 옮겨진다).
+                    ReportStage(worker, 97, "XEX 폴더 저장 중...");
+                    Directory.Move(extractRoot, outputXexDirectory);
+                    outputPaths.Add(outputXexDirectory);
                 }
-            }
 
-            ReportStage(worker, 75, "이미지 리소스 적용 중...");
-            ImageTexturePatcher imagePatcher = ImageTexturePatcher.Load(assetRoot);
-            ImageTexturePatchResult imageResult = imagePatcher.PatchExtractedRoot(
-                extractRoot,
-                delegate(int percent, string message)
-                {
-                    Report(worker, percent, message);
-                });
+                ReportStage(worker, 99, "임시 작업 폴더 정리 중...");
+                DeleteTemporaryWorkDirectory(workRoot, outputDirectory, baseName + "_patcher_work");
 
-            int imageTexturesChanged = imageResult.EntriesPatched + imageResult.EntriesAdded;
-            if (imageResult.ManifestRows > 0 && imageTexturesChanged == 0)
-            {
-                throw new InvalidOperationException("이미지에 반영된 텍스처가 0개입니다.");
-            }
-
-            if (imageResult.MissingAssets > 0 || imageResult.MissingBnaFiles > 0 || imageResult.MissingEntries > 0 || imageResult.Errors > 0)
-            {
-                throw new InvalidOperationException(
+                ReportStage(
+                    worker,
+                    100,
                     String.Format(
-                        "이미지 패치 중 누락이 있습니다. Assets {0:N0}, BNA {1:N0}, Entry {2:N0}, Errors {3:N0}",
-                        imageResult.MissingAssets,
-                        imageResult.MissingBnaFiles,
-                        imageResult.MissingEntries,
-                        imageResult.Errors));
+                        "완료: BNA {0:N0}개, BXR {1:N0}개, 이미지 {2:N0}개, XEX {3:N0}개 문자열 반영{4}{5}, {6}",
+                        patchResult.MsgEntriesPatched,
+                        bxrResult.StringsPatched,
+                        imageTexturesChanged,
+                        xexResult.StringsPatched,
+                        FormatCreditLineSummary(creditLineResult),
+                        FormatCommunicationPerfectSummary(xexResult.CommunicationPerfect) + FormatAuditionFanSummary(auditionFanResult) + FormatLessonGainSummary(lessonGainResult) + FormatSpecialAudition3Summary(xexResult) + FormatActivityStopMenuSummary(xexResult) + FormatTitleUpdateSummary(titleUpdateApplied),
+                        String.Join(", ", outputPaths.ToArray())));
             }
+            catch
+            {
+                // 중간에 실패하면 이번 실행에서 만든 작업 폴더와 덜 만들어진 결과물을 지우고, 오류는 그대로 알린다.
+                ReportStage(worker, 0, "오류가 발생해 임시 파일을 정리하는 중...");
+                CleanUpFailedRun(workRoot, outputDirectory, baseName, outputIso ? outputIsoPath : null, outputGodDirectory, outputXexDirectory);
+                throw;
+            }
+        }
 
-            ReportStage(worker, 78, "XEX 번역 중...");
-            XexTextPatcher xexPatcher = new XexTextPatcher(defaultXexTranslations, remapper);
-            XexPatchResult xexResult = xexPatcher.PatchExtractedRoot(
-                extractRoot,
-                xexToolPath,
-                workRoot,
-                true,
-                unlockSpecialAudition3,
-                addActivityStopMenu,
-                communicationPerfect,
-                delegate(int percent, string message)
+        // 결과물 경로는 실행을 시작할 때 비어 있는 이름으로 골랐으므로, 남아 있다면 이번 실행에서 만든 것이다.
+        private static void CleanUpFailedRun(
+            string workRoot,
+            string outputDirectory,
+            string baseName,
+            string outputIsoPath,
+            string outputGodDirectory,
+            string outputXexDirectory)
+        {
+            TryCleanUp(delegate { DeleteTemporaryWorkDirectory(workRoot, outputDirectory, baseName + "_patcher_work"); });
+            TryCleanUp(delegate
+            {
+                if (outputIsoPath != null && File.Exists(outputIsoPath))
                 {
-                    Report(worker, percent, message);
-                });
+                    File.Delete(outputIsoPath);
+                }
+            });
+            TryCleanUp(delegate { DeleteOutputDirectory(outputGodDirectory); });
+            TryCleanUp(delegate { DeleteOutputDirectory(outputXexDirectory); });
+        }
 
-            if (unlockSpecialAudition3 &&
-                xexResult.SpecialAudition3GatesPatched == 0 &&
-                xexResult.SpecialAudition3GatesAlreadyPatched == 0)
+        private static void DeleteOutputDirectory(string directory)
+        {
+            if (directory != null && Directory.Exists(directory))
             {
-                throw new InvalidOperationException("특별 오디션 3 상시 개방 패치가 반영되지 않았습니다.");
+                EnsureDirectoryTreeHasNoReparsePoints(directory);
+                Directory.Delete(directory, true);
+            }
+        }
+
+        // 정리 중에 생긴 오류가 원래 오류를 가리지 않도록 삼킨다.
+        private static void TryCleanUp(Action cleanUp)
+        {
+            try
+            {
+                cleanUp();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // 원본 게임(ISO / XEX 폴더 / GOD)을 작업 폴더에 풀어 놓는다. 원본은 건드리지 않는다.
+        private static void PrepareExtractedGame(
+            BackgroundWorker worker,
+            GameSource source,
+            string exisoPath,
+            string workRoot,
+            string extractRoot)
+        {
+            switch (source.Kind)
+            {
+                case GameSourceKind.XexFolder:
+                    ReportStage(worker, 12, "원본 XEX 폴더 복사 중...");
+                    CopyDirectory(source.Path, extractRoot);
+                    break;
+
+                case GameSourceKind.God:
+                    ReportStage(worker, 12, "원본 GOD를 ISO로 복원 중...");
+                    string godIsoPath = Path.Combine(workRoot, "source_from_god.iso");
+                    GodImageReader.WriteIso(
+                        source.GodDataDirectory,
+                        godIsoPath,
+                        delegate(int done, int total)
+                        {
+                            Report(worker, 12 + 6 * done / total, String.Format("GOD 데이터 읽는 중... ({0}/{1})", done, total));
+                        });
+                    ExtractIso(worker, exisoPath, godIsoPath, extractRoot);
+                    File.Delete(godIsoPath);
+                    break;
+
+                default:
+                    ExtractIso(worker, exisoPath, source.Path, extractRoot);
+                    break;
             }
 
-            if (addActivityStopMenu &&
-                xexResult.ActivityStopMenusPatched == 0 &&
-                xexResult.ActivityStopMenusAlreadyPatched == 0)
+            if (!File.Exists(Path.Combine(extractRoot, "default.xex")))
             {
-                throw new InvalidOperationException("활동 중단 메뉴 패치가 반영되지 않았습니다.");
+                throw new GameDataException("원본 게임에서 default.xex를 찾을 수 없습니다.");
             }
+        }
 
-            if (communicationPerfect &&
-                (xexResult.CommunicationPerfect == null ||
-                 xexResult.CommunicationPerfect.ResultBranchesPatched +
-                 xexResult.CommunicationPerfect.ResultBranchesAlreadyPatched != 1))
-            {
-                throw new InvalidOperationException("영업 결과 퍼펙트 판정 패치가 반영되지 않았습니다.");
-            }
-
-            ReportStage(worker, 82, "폰트 적용 중...");
-            FontPatchRunner.PatchExtractedRoot(
-                extractRoot,
-                assetRoot,
-                workRoot,
-                delegate(int percent, string message)
-                {
-                    Report(worker, percent, message);
-                });
-
-            ReportStage(worker, 89, "최종 리소스 정리 중...");
-            BootLogoInfoPatchResult bootLogoInfoResult = BootLogoInfoPatcher.PatchExtractedRoot(
-                extractRoot,
-                assetRoot,
-                delegate(int percent, string message)
-                {
-                    Report(worker, percent, message);
-                });
-
-            if (!bootLogoInfoResult.TargetBnaFound)
-            {
-                throw new InvalidOperationException("필수 리소스 파일을 찾을 수 없습니다.");
-            }
-
-            if (!bootLogoInfoResult.TargetEntryFound)
-            {
-                throw new InvalidOperationException("필수 리소스 항목을 찾을 수 없습니다.");
-            }
-
-            if (!bootLogoInfoResult.EndingEntriesFound)
-            {
-                throw new InvalidOperationException("엔딩 패치 정보 로고 항목을 찾을 수 없습니다.");
-            }
-
-            ReportStage(worker, 91, "번역된 파일로 ISO 재생성 중...");
+        private static void ExtractIso(BackgroundWorker worker, string exisoPath, string isoPath, string extractRoot)
+        {
+            ReportStage(worker, 20, "원본 ISO 해제 중...");
             RunTool(
                 exisoPath,
-                "-c " + QuoteArgument(extractRoot) + " " + QuoteArgument(outputIso),
+                "-x -d " + QuoteArgument(extractRoot) + " " + QuoteArgument(isoPath),
                 Path.GetDirectoryName(exisoPath));
+        }
 
-            if (!File.Exists(outputIso))
+        private static void CopyDirectory(string sourceDirectory, string destinationDirectory)
+        {
+            Directory.CreateDirectory(destinationDirectory);
+            foreach (string file in Directory.GetFiles(sourceDirectory))
             {
-                throw new FileNotFoundException("재생성된 ISO를 찾을 수 없습니다.", outputIso);
+                File.Copy(file, Path.Combine(destinationDirectory, Path.GetFileName(file)));
             }
 
-            FileInfo outputInfo = new FileInfo(outputIso);
-            if (outputInfo.Length == 0)
+            foreach (string directory in Directory.GetDirectories(sourceDirectory))
             {
-                throw new InvalidOperationException("재생성된 ISO 파일 크기가 0입니다.");
+                CopyDirectory(directory, Path.Combine(destinationDirectory, Path.GetFileName(directory)));
             }
-
-            string outputPath = outputIso;
-            if (outputGod)
-            {
-                ReportStage(worker, 95, "ISO를 GOD 형식으로 변환 중...");
-                Directory.CreateDirectory(outputGodDirectory);
-                RunTool(
-                    iso2GodPath,
-                    QuoteArgument(outputIso) + " " + QuoteArgument(outputGodDirectory),
-                    Path.GetDirectoryName(iso2GodPath));
-
-                if (Directory.GetFiles(outputGodDirectory, "*", SearchOption.AllDirectories).Length == 0)
-                {
-                    throw new InvalidOperationException("GOD 변환 결과가 비어 있습니다.");
-                }
-
-                outputPath = outputGodDirectory;
-            }
-
-            ReportStage(worker, 99, "임시 작업 폴더 정리 중...");
-            DeleteTemporaryWorkDirectory(workRoot, isoDirectory, baseName + "_patcher_work");
-
-            ReportStage(
-                worker,
-                100,
-                String.Format(
-                    "완료: BNA {0:N0}개, BXR {1:N0}개, 이미지 {2:N0}개, XEX {3:N0}개 문자열 반영{4}{5}, {6}",
-                    patchResult.MsgEntriesPatched,
-                    bxrResult.StringsPatched,
-                    imageTexturesChanged,
-                    xexResult.StringsPatched,
-                    FormatCreditLineSummary(creditLineResult),
-                    FormatCommunicationPerfectSummary(xexResult.CommunicationPerfect) + FormatAuditionFanSummary(auditionFanResult) + FormatLessonGainSummary(lessonGainResult) + FormatSpecialAudition3Summary(xexResult) + FormatActivityStopMenuSummary(xexResult) + FormatTitleUpdateSummary(titleUpdateApplied),
-                    outputPath));
         }
 
         internal static void DeleteTemporaryWorkDirectory(string workRoot, string isoDirectory, string expectedName)
@@ -1136,27 +1286,27 @@ namespace ImasKoreanPatcher
         {
             if (result == null || result.Errors > 0)
             {
-                throw new InvalidOperationException("Credit line patch failed.");
+                throw new GameDataException("크레딧 문구 패치에 실패했습니다.");
             }
 
             if (!result.TargetBnaFound)
             {
-                throw new InvalidOperationException("Credit line patch target initialFix.bna was not found.");
+                throw new GameDataException("크레딧 문구 패치 대상 initialFix.bna를 찾을 수 없습니다.");
             }
 
             if (!result.TargetScbFound)
             {
-                throw new InvalidOperationException("Credit line patch target f172_list_msg_etc.scb was not found.");
+                throw new GameDataException("크레딧 문구 패치 대상 f172_list_msg_etc.scb를 찾을 수 없습니다.");
             }
 
             if (!result.TargetMsgFound)
             {
-                throw new InvalidOperationException("Credit line patch target MSG m0377 was not found.");
+                throw new GameDataException("크레딧 문구 패치 대상 MSG m0377을 찾을 수 없습니다.");
             }
 
             if (result.StringsPatched == 0 && !result.AlreadyPatched)
             {
-                throw new InvalidOperationException("Credit line patch did not change MSG m0377.");
+                throw new GameDataException("크레딧 문구 패치가 MSG m0377을 바꾸지 못했습니다.");
             }
         }
 

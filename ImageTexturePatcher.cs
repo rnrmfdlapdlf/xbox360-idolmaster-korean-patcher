@@ -22,7 +22,7 @@ namespace ImasKoreanPatcher
             string manifestPath = Path.Combine(imageRoot, "image_texture_manifest.jsonl");
             if (!File.Exists(manifestPath))
             {
-                throw new FileNotFoundException("Image texture manifest was not found.", manifestPath);
+                throw new FileNotFoundException("이미지 텍스처 목록 파일을 찾을 수 없습니다.", manifestPath);
             }
 
             List<ImageTexturePatchEntry> rows = new List<ImageTexturePatchEntry>();
@@ -48,7 +48,7 @@ namespace ImasKoreanPatcher
                     string target = JsonTranslationStore.TryReadStringProperty(line, "target");
                     if (String.IsNullOrEmpty(bna) || String.IsNullOrEmpty(entry) || String.IsNullOrEmpty(asset))
                     {
-                        throw new InvalidDataException("Invalid image texture manifest row at line " + lineNumber.ToString() + ".");
+                        throw new InvalidDataException("이미지 텍스처 목록의 " + lineNumber.ToString() + "번째 줄이 잘못되었습니다.");
                     }
 
                     if (String.IsNullOrEmpty(category))
@@ -62,7 +62,7 @@ namespace ImasKoreanPatcher
                     if (!String.Equals(target, "bna", StringComparison.OrdinalIgnoreCase))
                     {
                         throw new InvalidDataException(
-                            "Unsupported image target '" + target + "' at manifest line " + lineNumber.ToString() + ".");
+                            "이미지 텍스처 목록 " + lineNumber.ToString() + "번째 줄: 지원하지 않는 대상 '" + target + "'");
                     }
 
                     string normalizedBna = NormalizePath(bna);
@@ -71,7 +71,7 @@ namespace ImasKoreanPatcher
                     if (!targetKeys.Add(targetKey))
                     {
                         throw new InvalidDataException(
-                            "Duplicate BNA/NUT image target at manifest line " + lineNumber.ToString() + ": " +
+                            "이미지 텍스처 목록 " + lineNumber.ToString() + "번째 줄: 중복된 대상 " +
                             normalizedBna + " :: " + normalizedEntry);
                     }
                     ValidateAssetName(asset, lineNumber);
@@ -140,7 +140,7 @@ namespace ImasKoreanPatcher
                 catch (Exception exception)
                 {
                     throw new InvalidDataException(
-                        "Image patch failed for BNA '" + group.BnaPath + "' (categories: " +
+                        "이미지 패치에 실패했습니다: BNA '" + group.BnaPath + "' (분류: " +
                         String.Join(", ", group.Categories.ToArray()) + ").",
                         exception);
                 }
@@ -265,7 +265,7 @@ namespace ImasKoreanPatcher
             string normalized = NormalizePath(assetName);
             if (String.IsNullOrEmpty(normalized) || Path.IsPathRooted(assetName) || normalized.IndexOf(':') >= 0)
             {
-                throw new InvalidDataException("Invalid image asset path at manifest line " + lineNumber.ToString() + ".");
+                throw new InvalidDataException("이미지 텍스처 목록 " + lineNumber.ToString() + "번째 줄: 이미지 경로가 잘못되었습니다.");
             }
 
             string[] segments = normalized.Split('/');
@@ -273,7 +273,7 @@ namespace ImasKoreanPatcher
             {
                 if (segments[index] == ".." || segments[index] == ".")
                 {
-                    throw new InvalidDataException("Unsafe image asset path at manifest line " + lineNumber.ToString() + ".");
+                    throw new InvalidDataException("이미지 텍스처 목록 " + lineNumber.ToString() + "번째 줄: 허용되지 않는 이미지 경로입니다.");
                 }
             }
         }
@@ -285,7 +285,7 @@ namespace ImasKoreanPatcher
             string fullPath = Path.GetFullPath(Path.Combine(root, relative));
             if (!fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("Image asset path escapes the asset root: " + assetName);
+                throw new InvalidDataException("이미지 경로가 Assets 폴더 밖을 가리킵니다: " + assetName);
             }
 
             return fullPath;
