@@ -17,6 +17,7 @@ namespace ImasKoreanPatcher
         private Panel dropPanel;
         private Label sourceStatusLabel;
         private Label titleUpdateStatusLabel;
+        private Label dlcStatusLabel;
         private CheckBox doubleAuditionFansCheckBox;
         private CheckBox ensureAuditionPassCountCheckBox;
         private CheckBox doubleLessonGainsCheckBox;
@@ -36,7 +37,21 @@ namespace ImasKoreanPatcher
             FindAssetsRoot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets")),
             Path.Combine("Tools", "xextool.exe"));
         private string selectedTitleUpdatePath;
+        private readonly List<string> selectedDlcFolders = new List<string>();
         private BackgroundWorker patchWorker;
+
+        // 작업(본편 1 + DLC 폴더 수)이 바뀔 때 보낸다. 이후 진행률은 이 작업의 몫으로 나눠 보여 준다.
+        private sealed class PatchJobStart
+        {
+            public PatchJobStart(int jobIndex, int jobCount)
+            {
+                JobIndex = jobIndex;
+                JobCount = jobCount;
+            }
+
+            public int JobIndex { get; private set; }
+            public int JobCount { get; private set; }
+        }
 
         private sealed class PatchProgressUpdate
         {
@@ -116,7 +131,8 @@ namespace ImasKoreanPatcher
             statusTextBox.Text = String.Join(Environment.NewLine, new string[]
             {
                 "원본 게임(ISO 파일 / XEX 폴더 / GOD 폴더)을 넣고 [한글 패치] 버튼을 눌러 주세요.",
-                "TU 파일을 함께 넣으면 타이틀 업데이트가 자동으로 반영됩니다."
+                "TU 파일을 함께 넣으면 타이틀 업데이트가 자동으로 반영됩니다.",
+                "DLC 폴더를 함께 넣으면 DLC도 패치합니다."
             });
             statusCard.Controls.Add(statusTextBox);
             root.Controls.Add(statusCard, 0, 2);
@@ -207,7 +223,7 @@ namespace ImasKoreanPatcher
 
             TableLayoutPanel inner = new TableLayoutPanel();
             inner.ColumnCount = 1;
-            inner.RowCount = 6;
+            inner.RowCount = 7;
             inner.Dock = DockStyle.Fill;
             inner.BackColor = UiTheme.CardBackground;
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 12F));
@@ -215,12 +231,13 @@ namespace ImasKoreanPatcher
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 18F));
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
             inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             panel.Controls.Add(inner);
             panel.Controls.Add(new PillLabel("원본 파일"));
 
             DropZone dropZone = new DropZone(
-                "게임 파일과 TU 파일을 여기에 드래그 & 드롭",
+                "게임·TU 파일·DLC 폴더를 드래그 & 드롭",
                 "ISO 파일 · XEX 폴더 · GOD 폴더 지원 (클릭해서 파일 선택)");
             dropZone.Dock = DockStyle.Fill;
             dropZone.Margin = new Padding(0);
@@ -231,6 +248,9 @@ namespace ImasKoreanPatcher
 
             titleUpdateStatusLabel = CreateFileStatusLabel();
             inner.Controls.Add(titleUpdateStatusLabel, 0, 4);
+
+            dlcStatusLabel = CreateFileStatusLabel();
+            inner.Controls.Add(dlcStatusLabel, 0, 5);
 
             AttachDropPanelHandlers(panel);
 
@@ -409,7 +429,7 @@ namespace ImasKoreanPatcher
             string[] paths = TryGetDroppedFiles(e);
             if (!HasSupportedFile(paths))
             {
-                SetStatus("지원하는 원본 게임(ISO 파일 / XEX 폴더 / GOD 폴더) 또는 TU 파일을 넣어 주세요.");
+                SetStatus("지원하는 원본 게임(ISO 파일 / XEX 폴더 / GOD 폴더), TU 파일 또는 DLC 폴더를 넣어 주세요.");
                 return;
             }
 
@@ -435,7 +455,8 @@ namespace ImasKoreanPatcher
 
             for (int index = 0; index < paths.Length; index++)
             {
-                if (GameSource.TryDetect(paths[index]) != null || IsTitleUpdatePath(paths[index]))
+                // 원본 게임이 아닌 폴더는 DLC 폴더로 받는다.
+                if (GameSource.TryDetect(paths[index]) != null || IsTitleUpdatePath(paths[index]) || Directory.Exists(paths[index]))
                 {
                     return true;
                 }
@@ -458,6 +479,12 @@ namespace ImasKoreanPatcher
         {
             // default.xex나 GOD 헤더도 TU와 같은 매직을 쓰므로, 원본 게임으로 판별되면 TU가 아니다.
             if (String.IsNullOrEmpty(path) || !File.Exists(path) || GameSource.TryDetect(path) != null)
+            {
+                return false;
+            }
+
+            // DLC 패키지도 LIVE로 시작하므로 이름으로 먼저 걸러 낸다. DLC는 폴더로 넣는다.
+            if (DlcPatcher.IsPackageFileName(Path.GetFileName(path)))
             {
                 return false;
             }
@@ -506,6 +533,14 @@ namespace ImasKoreanPatcher
                 {
                     selectedTitleUpdatePath = path;
                 }
+                else if (Directory.Exists(path))
+                {
+                    string folder = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    if (!selectedDlcFolders.Exists(delegate(string item) { return String.Equals(item, folder, StringComparison.OrdinalIgnoreCase); }))
+                    {
+                        selectedDlcFolders.Add(folder);
+                    }
+                }
                 else
                 {
                     unsupportedCount++;
@@ -515,7 +550,8 @@ namespace ImasKoreanPatcher
             progressBar.Value = 0;
             UpdateFileStatusDisplay();
             int readyCount = (HasSelectedSource() ? 1 : 0)
-                + (IsTitleUpdatePath(selectedTitleUpdatePath) ? 1 : 0);
+                + (IsTitleUpdatePath(selectedTitleUpdatePath) ? 1 : 0)
+                + selectedDlcFolders.Count;
             if (unsupportedCount > 0)
             {
                 SetStatus(String.Format("파일 {0}개 준비됨, 지원하지 않는 파일 {1}개 제외", readyCount, unsupportedCount));
@@ -530,6 +566,7 @@ namespace ImasKoreanPatcher
         {
             SetSourceStatus();
             SetFileStatus(titleUpdateStatusLabel, "(옵션) TU파일", selectedTitleUpdatePath, false);
+            SetDlcStatus();
 
             bool workerBusy = patchWorker != null && patchWorker.IsBusy;
             bool hasXexTool = File.Exists(bundledXexToolPath);
@@ -553,7 +590,10 @@ namespace ImasKoreanPatcher
 
             if (patchButton != null)
             {
-                patchButton.Enabled = HasSelectedSource() && hasXexTool && !workerBusy;
+                // 원본 게임 패치에는 xextool이 필요하다. DLC만 패치할 때는 필요 없다.
+                bool canPatchGame = HasSelectedSource() && hasXexTool;
+                bool canPatchDlcOnly = !HasSelectedSource() && selectedDlcFolders.Count > 0;
+                patchButton.Enabled = (canPatchGame || canPatchDlcOnly) && !workerBusy;
             }
 
             if (communicationPerfectCheckBox != null)
@@ -585,6 +625,26 @@ namespace ImasKoreanPatcher
             }
         }
 
+        private void SetDlcStatus()
+        {
+            if (selectedDlcFolders.Count > 0)
+            {
+                List<string> names = new List<string>();
+                foreach (string folder in selectedDlcFolders)
+                {
+                    names.Add(Path.GetFileName(folder));
+                }
+
+                dlcStatusLabel.Text = "✅ (옵션) DLC 폴더  —  " + String.Join(", ", names.ToArray());
+                dlcStatusLabel.ForeColor = UiTheme.Ready;
+            }
+            else
+            {
+                dlcStatusLabel.Text = "○ (옵션) DLC 폴더";
+                dlcStatusLabel.ForeColor = UiTheme.SubText;
+            }
+        }
+
         private static void SetFileStatus(Label label, string caption, string path, bool required)
         {
             if (label == null)
@@ -612,7 +672,8 @@ namespace ImasKoreanPatcher
 
         private void OnPatchButtonClick(object sender, EventArgs e)
         {
-            if (!HasSelectedSource())
+            bool patchGame = HasSelectedSource();
+            if (!patchGame && selectedDlcFolders.Count == 0)
             {
                 SetStatus("패치할 원본 게임(ISO / XEX / GOD)을 먼저 넣어 주세요.");
                 return;
@@ -621,13 +682,14 @@ namespace ImasKoreanPatcher
             bool outputIso = outputIsoCheckBox.Checked;
             bool outputGod = outputGodCheckBox.Checked;
             bool outputXex = outputXexCheckBox.Checked;
-            if (!outputIso && !outputGod && !outputXex)
+            if (patchGame && !outputIso && !outputGod && !outputXex)
             {
                 SetStatus("출력 형식을 하나 이상 선택해 주세요.");
                 return;
             }
 
-            GameSource source = selectedSource;
+            GameSource source = patchGame ? selectedSource : null;
+            string[] dlcFolders = selectedDlcFolders.ToArray();
             string xexToolPath = bundledXexToolPath;
             string titleUpdatePath = selectedTitleUpdatePath;
             // TU 파일을 넣었으면 타이틀 업데이트를 항상 반영한다.
@@ -635,7 +697,7 @@ namespace ImasKoreanPatcher
             bool unlockSpecialAudition3 = specialAudition3AlwaysOpenCheckBox != null && specialAudition3AlwaysOpenCheckBox.Checked;
             bool addActivityStopMenu = activityStopMenuCheckBox != null && activityStopMenuCheckBox.Checked;
             string detectedXexToolVersion;
-            if (!XexToolValidator.IsSupported(xexToolPath, out detectedXexToolVersion))
+            if (patchGame && !XexToolValidator.IsSupported(xexToolPath, out detectedXexToolVersion))
             {
                 SetStatus(FormatUnsupportedXexToolMessage(detectedXexToolVersion));
                 return;
@@ -663,8 +725,9 @@ namespace ImasKoreanPatcher
             patchWorker.WorkerReportsProgress = true;
             patchWorker.DoWork += delegate(object workerSender, DoWorkEventArgs workerArgs)
             {
-                RunIsoRoundTrip(
+                RunPatches(
                     (BackgroundWorker)workerSender,
+                    dlcFolders,
                     source,
                     xexToolPath,
                     titleUpdatePath,
@@ -679,9 +742,22 @@ namespace ImasKoreanPatcher
                     outputGod,
                     outputXex);
             };
+            int jobIndex = 0;
+            int jobCount = 1;
             patchWorker.ProgressChanged += delegate(object workerSender, ProgressChangedEventArgs progressArgs)
             {
-                progressBar.Value = Math.Max(progressBar.Minimum, Math.Min(progressBar.Maximum, progressArgs.ProgressPercentage));
+                PatchJobStart jobStart = progressArgs.UserState as PatchJobStart;
+                if (jobStart != null)
+                {
+                    jobIndex = jobStart.JobIndex;
+                    jobCount = jobStart.JobCount;
+                }
+
+                if (progressArgs.ProgressPercentage >= 0)
+                {
+                    int overall = (jobIndex * 100 + progressArgs.ProgressPercentage) / jobCount;
+                    progressBar.Value = Math.Max(progressBar.Minimum, Math.Min(progressBar.Maximum, overall));
+                }
                 PatchProgressUpdate update = progressArgs.UserState as PatchProgressUpdate;
                 if (update != null && update.AppendToLog)
                 {
@@ -707,20 +783,149 @@ namespace ImasKoreanPatcher
             patchWorker.RunWorkerAsync();
         }
 
-        // 게임 파일이 예상한 원본과 다르면 "원본 게임이 아닙니다."를 먼저 알리고, 자세한 이유를 덧붙인다.
         private void ShowPatchError(Exception error)
+        {
+            foreach (string line in FormatGameError(error))
+            {
+                AppendStatus(line);
+            }
+        }
+
+        // 게임 파일이 예상한 원본과 다르면 "원본 게임이 아닙니다."를 먼저 알리고, 자세한 이유를 덧붙인다.
+        private static string[] FormatGameError(Exception error)
         {
             for (Exception current = error; current != null; current = current.InnerException)
             {
                 if (current is GameDataException)
                 {
-                    AppendStatus("오류: 원본 게임이 아닙니다. 패치하지 않은 원본 게임(ISO 파일 / XEX 폴더 / GOD 폴더)을 넣어 주세요.");
-                    AppendStatus("상세: " + current.Message);
-                    return;
+                    return new string[]
+                    {
+                        "오류: 원본 게임이 아닙니다. 패치하지 않은 원본 게임(ISO 파일 / XEX 폴더 / GOD 폴더)을 넣어 주세요.",
+                        "상세: " + current.Message
+                    };
                 }
             }
 
-            AppendStatus("오류: " + error.Message);
+            return new string[] { "오류: " + error.Message };
+        }
+
+        // 원본 게임을 먼저 패치하고, DLC 폴더가 있으면 이어서 하나씩 패치한다.
+        // 하나가 실패해도 나머지는 계속하고, 끝에 실패한 항목을 모아 알린다.
+        private void RunPatches(
+            BackgroundWorker worker,
+            string[] dlcFolders,
+            GameSource source,
+            string xexToolPath,
+            string titleUpdatePath,
+            bool applyTitleUpdate,
+            bool doubleAuditionFans,
+            bool ensureAuditionPassCount,
+            bool doubleLessonGains,
+            bool unlockSpecialAudition3,
+            bool addActivityStopMenu,
+            bool communicationPerfect,
+            bool outputIso,
+            bool outputGod,
+            bool outputXex)
+        {
+            int jobCount = dlcFolders.Length + (source != null ? 1 : 0);
+            int jobIndex = 0;
+            List<string> failures = new List<string>();
+
+            if (source != null)
+            {
+                worker.ReportProgress(0, new PatchJobStart(jobIndex, jobCount));
+                try
+                {
+                    RunIsoRoundTrip(
+                        worker,
+                        source,
+                        xexToolPath,
+                        titleUpdatePath,
+                        applyTitleUpdate,
+                        doubleAuditionFans,
+                        ensureAuditionPassCount,
+                        doubleLessonGains,
+                        unlockSpecialAudition3,
+                        addActivityStopMenu,
+                        communicationPerfect,
+                        outputIso,
+                        outputGod,
+                        outputXex);
+                }
+                catch (Exception error)
+                {
+                    if (dlcFolders.Length == 0)
+                    {
+                        throw;
+                    }
+
+                    foreach (string line in FormatGameError(error))
+                    {
+                        ReportStage(worker, 100, line);
+                    }
+
+                    failures.Add("원본 게임");
+                }
+
+                jobIndex++;
+            }
+            else if (dlcFolders.Length > 0)
+            {
+                ReportStage(worker, 0, "DLC만 패치합니다. 같은 버전 패처로 패치한 본편이 있어야 DLC 한글이 보입니다.");
+            }
+
+            if (dlcFolders.Length > 0)
+            {
+                DlcPatcher dlcPatcher = new DlcPatcher(FindAssetsRoot(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets")));
+                foreach (string folder in dlcFolders)
+                {
+                    worker.ReportProgress(0, new PatchJobStart(jobIndex, jobCount));
+                    ReportStage(worker, 0, "DLC 패치 시작: " + folder);
+                    try
+                    {
+                        DlcPatchResult result = dlcPatcher.Patch(
+                            folder,
+                            delegate(int percent, string message) { Report(worker, percent, message); },
+                            delegate(string line) { ReportStage(worker, -1, line); });
+                        ReportStage(worker, 100, FormatDlcSummary(result));
+                    }
+                    catch (Exception error)
+                    {
+                        ReportStage(worker, 100, "DLC 오류: " + Path.GetFileName(folder) + " - " + error.Message);
+                        failures.Add(Path.GetFileName(folder));
+                    }
+
+                    jobIndex++;
+                }
+            }
+
+            if (failures.Count > 0)
+            {
+                throw new InvalidOperationException("실패한 항목이 있습니다: " + String.Join(", ", failures.ToArray()));
+            }
+        }
+
+        private static string FormatDlcSummary(DlcPatchResult result)
+        {
+            string summary = String.Format(
+                "DLC 완료: 패키지 {0:N0}개, 카탈로그 이미지 {1:N0}개, 아이도라 대사 {2:N0}개 반영, {3}",
+                result.PackagesPatched,
+                result.CatalogImagesPatched,
+                result.IdolDramaMessagesPatched,
+                result.OutputDirectory);
+            if (result.MissingCatalogs.Count > 0)
+            {
+                List<string> missing = new List<string>();
+                foreach (int catalog in result.MissingCatalogs)
+                {
+                    missing.Add(catalog.ToString());
+                }
+
+                summary += Environment.NewLine + "DLC 없음(건너뜀): 카탈로그 " + String.Join(", ", missing.ToArray());
+            }
+
+            return summary;
         }
 
         private void RunIsoRoundTrip(
@@ -1554,6 +1759,7 @@ namespace ImasKoreanPatcher
             worker.ReportProgress(percent, new PatchProgressUpdate(message, false));
         }
 
+        // percent가 0보다 작으면 진행 막대는 그대로 두고 로그만 남긴다.
         private static void ReportStage(BackgroundWorker worker, int percent, string message)
         {
             worker.ReportProgress(percent, new PatchProgressUpdate(message, true));
