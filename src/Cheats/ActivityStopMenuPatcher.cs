@@ -85,8 +85,8 @@ namespace ImasKoreanPatcher
 
             ActivityStopMenuPatchResult result = new ActivityStopMenuPatchResult();
             PatchLayout layout = DetectLayout(data);
-            string donorText = remapper.Apply(ActivityStopText);
-            byte[] encodedText = Encoding.BigEndianUnicode.GetBytes(donorText);
+            string gameText = remapper.Apply(ActivityStopText);
+            byte[] encodedText = Encoding.BigEndianUnicode.GetBytes(gameText);
             byte[] stringPayload = new byte[encodedText.Length + 2];
             Buffer.BlockCopy(encodedText, 0, stringPayload, 0, encodedText.Length);
             if (stringPayload.Length != 10)

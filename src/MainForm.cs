@@ -23,6 +23,7 @@ namespace ImasKoreanPatcher
         private CheckBox doubleLessonGainsCheckBox;
         private CheckBox specialAudition3AlwaysOpenCheckBox;
         private CheckBox activityStopMenuCheckBox;
+        private CheckBox koreanKeyboardCheckBox;
         private CheckBox communicationPerfectCheckBox;
         private CheckBox outputIsoCheckBox;
         private CheckBox outputGodCheckBox;
@@ -290,7 +291,7 @@ namespace ImasKoreanPatcher
 
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.ColumnCount = 1;
-            layout.RowCount = 13;
+            layout.RowCount = 14;
             layout.Dock = DockStyle.Fill;
             layout.BackColor = UiTheme.CardBackground;
             float sectionHeight = 28F;
@@ -304,6 +305,7 @@ namespace ImasKoreanPatcher
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, ShowCommunicationPerfectCheat ? optionHeight : 0F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, sectionWithDividerHeight));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, optionHeight));
@@ -336,18 +338,23 @@ namespace ImasKoreanPatcher
             communicationPerfectCheckBox.TabStop = ShowCommunicationPerfectCheat;
             layout.Controls.Add(communicationPerfectCheckBox, 0, 7);
 
-            layout.Controls.Add(CreateSectionLabel("출력 형식", true), 0, 8);
+            // 시스템 키보드는 한 종류만 고를 수 있다(0x3000은 실기에서 일본어만 나옴).
+            koreanKeyboardCheckBox = CreateOptionCheckBox("이름 입력 키보드를 한국어로 변경");
+            koreanKeyboardCheckBox.Enabled = false;
+            layout.Controls.Add(koreanKeyboardCheckBox, 0, 8);
+
+            layout.Controls.Add(CreateSectionLabel("출력 형식", true), 0, 9);
 
             // 출력 형식은 여러 개를 함께 고를 수 있다.
             outputIsoCheckBox = CreateOptionCheckBox("ISO");
             outputIsoCheckBox.Checked = true;
-            layout.Controls.Add(outputIsoCheckBox, 0, 9);
+            layout.Controls.Add(outputIsoCheckBox, 0, 10);
 
             outputGodCheckBox = CreateOptionCheckBox("GOD (Games on Demand)");
-            layout.Controls.Add(outputGodCheckBox, 0, 10);
+            layout.Controls.Add(outputGodCheckBox, 0, 11);
 
             outputXexCheckBox = CreateOptionCheckBox("XEX (폴더 추출형)");
-            layout.Controls.Add(outputXexCheckBox, 0, 11);
+            layout.Controls.Add(outputXexCheckBox, 0, 12);
 
             return panel;
         }
@@ -588,6 +595,15 @@ namespace ImasKoreanPatcher
                 }
             }
 
+            if (koreanKeyboardCheckBox != null)
+            {
+                koreanKeyboardCheckBox.Enabled = hasXexTool && !workerBusy;
+                if (!hasXexTool)
+                {
+                    koreanKeyboardCheckBox.Checked = false;
+                }
+            }
+
             if (patchButton != null)
             {
                 // 원본 게임 패치에는 xextool이 필요하다. DLC만 패치할 때는 필요 없다.
@@ -696,6 +712,7 @@ namespace ImasKoreanPatcher
             bool applyTitleUpdate = IsTitleUpdatePath(titleUpdatePath);
             bool unlockSpecialAudition3 = specialAudition3AlwaysOpenCheckBox != null && specialAudition3AlwaysOpenCheckBox.Checked;
             bool addActivityStopMenu = activityStopMenuCheckBox != null && activityStopMenuCheckBox.Checked;
+            bool koreanKeyboard = koreanKeyboardCheckBox != null && koreanKeyboardCheckBox.Checked;
             string detectedXexToolVersion;
             if (patchGame && !XexToolValidator.IsSupported(xexToolPath, out detectedXexToolVersion))
             {
@@ -713,6 +730,7 @@ namespace ImasKoreanPatcher
             doubleLessonGainsCheckBox.Enabled = false;
             specialAudition3AlwaysOpenCheckBox.Enabled = false;
             activityStopMenuCheckBox.Enabled = false;
+            koreanKeyboardCheckBox.Enabled = false;
             communicationPerfectCheckBox.Enabled = false;
             outputIsoCheckBox.Enabled = false;
             outputGodCheckBox.Enabled = false;
@@ -738,6 +756,7 @@ namespace ImasKoreanPatcher
                     unlockSpecialAudition3,
                     addActivityStopMenu,
                     communicationPerfect,
+                    koreanKeyboard,
                     outputIso,
                     outputGod,
                     outputXex);
@@ -824,6 +843,7 @@ namespace ImasKoreanPatcher
             bool unlockSpecialAudition3,
             bool addActivityStopMenu,
             bool communicationPerfect,
+            bool koreanKeyboard,
             bool outputIso,
             bool outputGod,
             bool outputXex)
@@ -849,6 +869,7 @@ namespace ImasKoreanPatcher
                         unlockSpecialAudition3,
                         addActivityStopMenu,
                         communicationPerfect,
+                        koreanKeyboard,
                         outputIso,
                         outputGod,
                         outputXex);
@@ -940,6 +961,7 @@ namespace ImasKoreanPatcher
             bool unlockSpecialAudition3,
             bool addActivityStopMenu,
             bool communicationPerfect,
+            bool koreanKeyboard,
             bool outputIso,
             bool outputGod,
             bool outputXex)
@@ -982,7 +1004,7 @@ namespace ImasKoreanPatcher
                 throw new FileNotFoundException("BXR 번역 데이터를 찾을 수 없습니다.", bxrTranslationsPath);
             }
 
-            string remapPath = Path.Combine(assetRoot, Path.Combine("Remap", "xbox_hangul_remap.json"));
+            string remapPath = Path.Combine(assetRoot, Path.Combine("Remap", "xbox_hangul_unicode_font.json"));
             if (!File.Exists(remapPath))
             {
                 throw new FileNotFoundException("한글 remap 데이터를 찾을 수 없습니다.", remapPath);
@@ -1168,6 +1190,7 @@ namespace ImasKoreanPatcher
                     unlockSpecialAudition3,
                     addActivityStopMenu,
                     communicationPerfect,
+                    koreanKeyboard,
                     delegate(int percent, string message)
                     {
                         Report(worker, percent, message);
@@ -1185,6 +1208,11 @@ namespace ImasKoreanPatcher
                     xexResult.ActivityStopMenusAlreadyPatched == 0)
                 {
                     throw new GameDataException("활동 중단 메뉴 패치가 반영되지 않았습니다.");
+                }
+
+                if (koreanKeyboard && !xexResult.KoreanKeyboardApplied)
+                {
+                    throw new GameDataException("한국어 키보드 패치가 반영되지 않았습니다.");
                 }
 
                 if (communicationPerfect &&
@@ -1292,7 +1320,7 @@ namespace ImasKoreanPatcher
                         imageTexturesChanged,
                         xexResult.StringsPatched,
                         FormatCreditLineSummary(creditLineResult),
-                        FormatCommunicationPerfectSummary(xexResult.CommunicationPerfect) + FormatAuditionFanSummary(auditionFanResult) + FormatLessonGainSummary(lessonGainResult) + FormatSpecialAudition3Summary(xexResult) + FormatActivityStopMenuSummary(xexResult) + FormatTitleUpdateSummary(titleUpdateApplied),
+                        FormatCommunicationPerfectSummary(xexResult.CommunicationPerfect) + FormatAuditionFanSummary(auditionFanResult) + FormatLessonGainSummary(lessonGainResult) + FormatSpecialAudition3Summary(xexResult) + FormatActivityStopMenuSummary(xexResult) + FormatKoreanKeyboardSummary(xexResult) + FormatTitleUpdateSummary(titleUpdateApplied),
                         String.Join(", ", outputPaths.ToArray())));
             }
             catch
@@ -1642,6 +1670,16 @@ namespace ImasKoreanPatcher
             }
 
             return String.Empty;
+        }
+
+        private static string FormatKoreanKeyboardSummary(XexPatchResult result)
+        {
+            if (result == null || !result.KoreanKeyboardApplied)
+            {
+                return String.Empty;
+            }
+
+            return result.KoreanKeyboardsPatched > 0 ? ", 한국어 키보드 적용" : ", 한국어 키보드 이미 적용";
         }
 
         private static string FormatTitleUpdateSummary(bool applied)

@@ -167,16 +167,39 @@ namespace ImasKoreanPatcher
             bool communicationPerfect,
             Action<int, string> progress)
         {
+            return PatchExtractedRoot(
+                extractedRoot,
+                xexToolPath,
+                workRoot,
+                patchText,
+                unlockSpecialAudition3,
+                addActivityStopMenu,
+                communicationPerfect,
+                false,
+                progress);
+        }
+
+        public XexPatchResult PatchExtractedRoot(
+            string extractedRoot,
+            string xexToolPath,
+            string workRoot,
+            bool patchText,
+            bool unlockSpecialAudition3,
+            bool addActivityStopMenu,
+            bool communicationPerfect,
+            bool koreanKeyboard,
+            Action<int, string> progress)
+        {
             XexPatchResult result = new XexPatchResult();
             result.TranslationRows = patchText ? translations.Count : 0;
-            if (!patchText && !unlockSpecialAudition3 && !addActivityStopMenu && !communicationPerfect)
+            if (!patchText && !unlockSpecialAudition3 && !addActivityStopMenu && !communicationPerfect && !koreanKeyboard)
             {
                 return result;
             }
 
             if (patchText && translations.Count == 0)
             {
-                if (!unlockSpecialAudition3 && !addActivityStopMenu && !communicationPerfect)
+                if (!unlockSpecialAudition3 && !addActivityStopMenu && !communicationPerfect && !koreanKeyboard)
                 {
                     return result;
                 }
@@ -252,20 +275,28 @@ namespace ImasKoreanPatcher
                 result.CommunicationPerfect = CommunicationPerfectPatcher.Patch(data);
             }
 
+            if (koreanKeyboard)
+            {
+                Report(progress, 79, "시스템 키보드를 한국어 키보드로 바꾸는 중...");
+                result.KoreanKeyboardsPatched = KeyboardLanguagePatcher.Patch(data);
+                result.KoreanKeyboardApplied = true;
+            }
+
             File.WriteAllBytes(defaultXexPath, data);
-            if (unlockSpecialAudition3 || addActivityStopMenu || communicationPerfect)
+            if (unlockSpecialAudition3 || addActivityStopMenu || communicationPerfect || koreanKeyboard)
             {
                 Report(
                     progress,
                     80,
                     String.Format(
-                        "default.xex 패치 완료: {0:N0}개 문자열, 특별 오디션 3 {1:N0}개, 활동 중단 메뉴 {2:N0}개{3}",
+                        "default.xex 패치 완료: {0:N0}개 문자열, 특별 오디션 3 {1:N0}개, 활동 중단 메뉴 {2:N0}개{3}{4}",
                         result.StringsPatched,
                         result.SpecialAudition3GatesPatched,
                         result.ActivityStopMenusPatched,
                         result.CommunicationPerfect == null ? String.Empty :
                             (result.CommunicationPerfect.ResultBranchesPatched > 0 ?
-                                ", 영업 결과 퍼펙트 적용" : ", 영업 결과 퍼펙트 이미 적용")));
+                                ", 영업 결과 퍼펙트 적용" : ", 영업 결과 퍼펙트 이미 적용"),
+                        koreanKeyboard ? ", 한국어 키보드 적용" : String.Empty));
             }
             else
             {
@@ -492,10 +523,10 @@ namespace ImasKoreanPatcher
                     continue;
                 }
 
-                string donorText;
+                string gameText;
                 try
                 {
-                    donorText = remapper.Apply(koText);
+                    gameText = remapper.Apply(koText);
                 }
                 catch
                 {
@@ -503,7 +534,7 @@ namespace ImasKoreanPatcher
                     continue;
                 }
 
-                byte[] encoded = Encoding.BigEndianUnicode.GetBytes(donorText);
+                byte[] encoded = Encoding.BigEndianUnicode.GetBytes(gameText);
                 int payloadLength = encoded.Length + 2;
                 if (payloadLength > candidate.SlotBytes)
                 {

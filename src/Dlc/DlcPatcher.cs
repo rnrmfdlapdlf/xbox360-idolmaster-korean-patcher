@@ -78,7 +78,7 @@ namespace ImasKoreanPatcher
             if (packages.ContainsKey(4) || packages.ContainsKey(5) || packages.ContainsKey(6))
             {
                 Report(progress, 1, "아이도라 번역과 한글 매핑을 확인하는 중...");
-                remapper = HangulRemapper.Load(Path.Combine(assetRoot, Path.Combine("Remap", "xbox_hangul_remap.json")));
+                remapper = HangulRemapper.Load(Path.Combine(assetRoot, Path.Combine("Remap", "xbox_hangul_unicode_font.json")));
                 translations = DlcTranslationStore.Load(Path.Combine(assetRoot, Path.Combine("Dlc", "idol_drama_translation_work.jsonl")), remapper);
             }
 

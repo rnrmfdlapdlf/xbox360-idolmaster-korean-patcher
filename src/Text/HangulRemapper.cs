@@ -95,16 +95,16 @@ namespace ImasKoreanPatcher
                     output.Append(text, 0, index);
                 }
 
-                char donor;
-                if (map.TryGetValue(ch, out donor))
+                // font27.nfh has a standard Unicode record for every table
+                // entry (NfhUnicodeGlyphBuilder), so the character is kept as is.
+                // The map is still used to check that the font has the glyph.
+                if (map.ContainsKey(ch))
                 {
-                    if (output == null)
+                    if (output != null)
                     {
-                        output = new StringBuilder(text.Length);
-                        output.Append(text, 0, index);
+                        output.Append(ch);
                     }
 
-                    output.Append(donor);
                     continue;
                 }
 

@@ -16,6 +16,8 @@ namespace ImasKoreanPatcher
         public int ActivityStopMenusPatched;
         public int ActivityStopMenusAlreadyPatched;
         public CommunicationPerfectPatchResult CommunicationPerfect;
+        public int KoreanKeyboardsPatched;
+        public bool KoreanKeyboardApplied;
         public int ReplacementsTooLong;
         public int MissingRemapErrors;
     }

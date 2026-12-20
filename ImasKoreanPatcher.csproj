@@ -68,6 +68,8 @@
     <Compile Include="src\Text\DialogueLayoutPatcher.cs" />
     <Compile Include="src\ExternalToolRunner.cs" />
     <Compile Include="src\Font\FontPatchRunner.cs" />
+    <Compile Include="src\Font\NfhUnicodeGlyphBuilder.cs" />
+    <Compile Include="src\Cheats\KeyboardLanguagePatcher.cs" />
     <Compile Include="src\Formats\GlyphAlphaRenderer.cs" />
     <Compile Include="src\Text\HangulFontRemap.cs" />
     <Compile Include="src\Text\HangulRemapper.cs" />

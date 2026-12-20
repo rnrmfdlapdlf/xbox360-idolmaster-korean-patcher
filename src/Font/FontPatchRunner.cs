@@ -10,7 +10,6 @@ namespace ImasKoreanPatcher
         private const int CellHeight = 27;
         private const int FontSize = 24;
         private const int CommonBaselineY = 20;
-        private const int CellGuardClear = 1;
 
         // Symbols redrawn in their own NFH slot with the Korean TTF so they match
         // the Hangul glyphs instead of keeping the original Japanese shape.
@@ -32,12 +31,12 @@ namespace ImasKoreanPatcher
         {
             string initialTempBna = Path.Combine(extractedRoot, Path.Combine("root", Path.Combine("initialTemp", "initialTemp.bna")));
             string initialFixBna = Path.Combine(extractedRoot, Path.Combine("root", Path.Combine("initialFix", "initialFix.bna")));
-            string remapPath = Path.Combine(assetRoot, Path.Combine("Remap", "xbox_hangul_remap.json"));
+            string remapPath = Path.Combine(assetRoot, Path.Combine("Remap", "xbox_hangul_unicode_font.json"));
             string fontPath = Path.Combine(assetRoot, Path.Combine("Fonts", "title_Medium.ttf"));
 
             RequireFile(initialTempBna, "initialTemp.bna");
             RequireFile(initialFixBna, "initialFix.bna");
-            RequireFile(remapPath, "xbox_hangul_remap.json");
+            RequireFile(remapPath, "xbox_hangul_unicode_font.json");
             RequireFile(fontPath, "title_Medium.ttf");
 
             Report(progress, 82, "\ud3f0\ud2b8 \ud328\uce58 \uc900\ube44 \uc911...");
@@ -52,7 +51,42 @@ namespace ImasKoreanPatcher
             Report(progress, 87, "\ud328\uce58\ub41c \ud3f0\ud2b8\ub97c BNA\uc5d0 \uc801\uc6a9 \uc911...");
             initialTemp.ReplaceEntry("root/font/font27.nut", patchedNut);
             initialTemp.Save(initialTempBna);
+
+            Report(progress, 88, "font27.nfh 한자 기록을 표준 유니코드 한글로 바꾸는 중...");
+            PatchFontNfh(initialFixBna, nfhData, remapPath);
             Report(progress, 89, "\ud3f0\ud2b8 \ud328\uce58 \uc644\ub8cc");
+        }
+
+        // Text is written as standard Unicode Hangul. The unused kanji records that
+        // hold the Hangul glyph cells get the Hangul code points.
+        private static void PatchFontNfh(string initialFixBna, byte[] nfhData, string remapPath)
+        {
+            HangulFontRemap remap = HangulFontRemap.Load(remapPath);
+            int moved;
+            byte[] patchedNfh = NfhUnicodeGlyphBuilder.MoveToHangul(nfhData, remap.Entries, out moved);
+            if (moved == 0)
+            {
+                throw new GameDataException("font27.nfh에 표준 유니코드 한글 기록을 하나도 넣지 못했습니다.");
+            }
+
+            BnaContainer bna = BnaContainer.Parse(File.ReadAllBytes(initialFixBna));
+            BnaContainerEntry nfhEntry = null;
+            foreach (BnaContainerEntry entry in bna.Entries)
+            {
+                if (String.Equals(entry.Path, "root/initialFix/font27.nfh", StringComparison.OrdinalIgnoreCase))
+                {
+                    nfhEntry = entry;
+                    break;
+                }
+            }
+
+            if (nfhEntry == null)
+            {
+                throw new GameDataException("initialFix.bna에서 font27.nfh를 찾을 수 없습니다.");
+            }
+
+            nfhEntry.Data = patchedNfh;
+            File.WriteAllBytes(initialFixBna, bna.Rebuild());
         }
 
         private static byte[] PatchFontNut(byte[] nutBytes, byte[] nfhBytes, string remapPath, string fontPath)
@@ -84,24 +118,34 @@ namespace ImasKoreanPatcher
                         continue;
                     }
 
+                    // The game reads (box + 1) x (box + 1) texels from x, y (draw code at
+                    // 0x8212CB70), so exactly that area is cleared and drawn. Clearing less
+                    // leaves edges of the old kanji as white dots; touching more damages
+                    // neighbouring glyphs, which sit 2-3 texels away.
                     int x = glyph.X;
                     int y = glyph.Y;
-                    if (x < 0 || y < 0 || x + CellWidth > page.Width || y + CellHeight > page.Height)
+                    int readWidth = Math.Min(glyph.AtlasWidth, CellWidth);
+                    int readHeight = Math.Min(glyph.AtlasHeight, CellHeight);
+                    if (x < 0 || y < 0 || x + glyph.AtlasWidth > page.Width || y + glyph.AtlasHeight > page.Height)
                     {
-                        continue;
+                        throw new GameDataException("한글 글꼴 표의 칸이 텍스처 밖에 있습니다: " + entry.Hangul);
                     }
 
-                    byte[] alpha = GetAlphaPage(output, page, alphaPages);
                     byte[] rendered = renderer.RenderCellAtBaseline(
                         entry.Render,
                         CellWidth,
                         CellHeight,
                         entry.RenderXAdjust + entry.PlacementXAdjust,
                         CommonBaselineY);
-                    pendingDraws.Add(new PendingGlyphDraw(page, x, y, CellWidth, CellHeight, rendered));
-                    guardRects.Add(new GuardRect(page, x - CellGuardClear, y - CellGuardClear, x + CellWidth + CellGuardClear, y + CellHeight + CellGuardClear));
-                    AddDirtyBlocks(GetDirtyBlocks(page.Index, dirtyBlocks), page, x - CellGuardClear, y - CellGuardClear, CellWidth + CellGuardClear * 2, CellHeight + CellGuardClear * 2);
-                    AlphaBitmap.PasteToPage(alpha, page.Width, x, y, CellWidth, CellHeight, rendered);
+                    if (HasInkOutside(rendered, CellWidth, CellHeight, readWidth, readHeight))
+                    {
+                        throw new GameDataException("한글 글리프가 칸보다 커서 잘립니다: " + entry.Hangul);
+                    }
+
+                    byte[] visible = AlphaBitmap.CropFromPage(rendered, CellWidth, 0, 0, readWidth, readHeight);
+                    pendingDraws.Add(new PendingGlyphDraw(page, x, y, readWidth, readHeight, visible));
+                    guardRects.Add(new GuardRect(page, x, y, x + glyph.AtlasWidth, y + glyph.AtlasHeight));
+                    AddDirtyBlocks(GetDirtyBlocks(page.Index, dirtyBlocks), page, x, y, glyph.AtlasWidth, glyph.AtlasHeight);
                 }
 
                 AddTtfSymbolPatches(output, nfh, texture, renderer, alphaPages, dirtyBlocks, pendingDraws);
@@ -135,6 +179,22 @@ namespace ImasKoreanPatcher
             }
 
             return output;
+        }
+
+        private static bool HasInkOutside(byte[] alpha, int width, int height, int keepWidth, int keepHeight)
+        {
+            for (int row = 0; row < height; row++)
+            {
+                for (int column = 0; column < width; column++)
+                {
+                    if ((row >= keepHeight || column >= keepWidth) && alpha[row * width + column] != 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private static void AddTtfSymbolPatches(
