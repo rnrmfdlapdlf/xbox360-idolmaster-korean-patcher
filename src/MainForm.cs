@@ -340,6 +340,7 @@ namespace ImasKoreanPatcher
 
             // 시스템 키보드는 한 종류만 고를 수 있다(0x3000은 실기에서 일본어만 나옴).
             koreanKeyboardCheckBox = CreateOptionCheckBox("이름 입력 키보드를 한국어로 변경");
+            koreanKeyboardCheckBox.Checked = true;
             koreanKeyboardCheckBox.Enabled = false;
             layout.Controls.Add(koreanKeyboardCheckBox, 0, 8);
 
